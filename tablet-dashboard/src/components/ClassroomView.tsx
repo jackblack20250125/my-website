@@ -668,6 +668,7 @@ export default function ClassroomView({
               {[
                 { val: "all", label: "全部" },
                 { val: "領取駐點", label: "領取" },
+                { val: "臨時借用", label: "臨時" },
                 { val: "學期歸還", label: "歸還" },
                 { val: "異動交接", label: "交接" },
               ].map((opt) => (
@@ -707,7 +708,7 @@ export default function ClassroomView({
                   <TableHead className="whitespace-nowrap">動作</TableHead>
                   <TableHead className="whitespace-nowrap">平板車</TableHead>
                   <TableHead className="whitespace-nowrap">班級</TableHead>
-                  <TableHead className="whitespace-nowrap">保管導師 / 驗證信箱</TableHead>
+                  <TableHead className="whitespace-nowrap">簽領人 / 驗證信箱</TableHead>
                   <TableHead className="whitespace-nowrap">鑰匙點交</TableHead>
                   <TableHead className="whitespace-nowrap">設備快照</TableHead>
                   <TableHead className="whitespace-nowrap">簽名</TableHead>
@@ -738,6 +739,8 @@ export default function ClassroomView({
                           className={`text-xs ${
                             log["動作類型"] === "領取駐點"
                               ? "bg-teal-50 text-teal-700 border-teal-200"
+                              : log["動作類型"] === "臨時借用"
+                              ? "bg-amber-50 text-amber-800 border-amber-200"
                               : log["動作類型"] === "學期歸還"
                               ? "bg-slate-100 text-slate-700 border-slate-200"
                               : "bg-indigo-50 text-indigo-700 border-indigo-200"
