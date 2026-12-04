@@ -66,16 +66,63 @@ export default function ClassroomView({
 
   // 設備快照檢視彈窗
   const [snapshotLog, setSnapshotLog] = useState<SignLogRecord | null>(null);
+  const [showMatchedList, setShowMatchedList] = useState(false);
 
-  // 每台平板車目前的實際綁定載具數
-  const tabletCountByCart = useMemo(() => {
-    const counts: Record<string, number> = {};
+  // 設備ID反查表與依平板車分組的目前設備清單
+  const { tabletById, tabletsByCart } = useMemo(() => {
+    const byId: Record<string, SheetRow> = {};
+    const byCart: Record<string, SheetRow[]> = {};
     tabletData.forEach((t) => {
+      const id = String(t["設備ID"] || "").trim();
       const cid = String(t["平板車ID"] || "").trim();
-      if (cid) counts[cid] = (counts[cid] || 0) + 1;
+      if (id) byId[id] = t;
+      if (cid) {
+        if (!byCart[cid]) byCart[cid] = [];
+        byCart[cid].push(t);
+      }
     });
-    return counts;
+    return { tabletById: byId, tabletsByCart: byCart };
   }, [tabletData]);
+
+  // 共用：比對某筆簽領快照與目前該車實際設備
+  const diffSnapshot = useMemo(() => {
+    return (log: SignLogRecord) => {
+      const cid = String(log["平板車ID"] || "").trim();
+      const snapIds = Array.from(
+        new Set(
+          String(log["設備ID快照"] || "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        )
+      );
+      const snapSet = new Set(snapIds);
+      const liveRows = tabletsByCart[cid] || [];
+      const liveIdSet = new Set(
+        liveRows.map((t) => String(t["設備ID"] || "").trim()).filter(Boolean)
+      );
+
+      const removed = snapIds
+        .filter((id) => !liveIdSet.has(id))
+        .map((id) => ({ id, current: tabletById[id] || null }));
+      const added = liveRows.filter((t) => {
+        const id = String(t["設備ID"] || "").trim();
+        return id && !snapSet.has(id);
+      });
+      const matched = snapIds
+        .filter((id) => liveIdSet.has(id))
+        .map((id) => ({ id, current: tabletById[id] || null }));
+
+      return {
+        snapIds,
+        liveCount: liveRows.length,
+        removed,
+        added,
+        matched,
+        hasDiff: snapIds.length > 0 && (removed.length > 0 || added.length > 0),
+      };
+    };
+  }, [tabletsByCart, tabletById]);
 
   // 由新到舊排序的簽領紀錄
   const sortedLogs = useMemo(() => {
@@ -106,13 +153,15 @@ export default function ClassroomView({
 
     stationedCarts.forEach((c) => {
       const cid = String(c["平板車ID編號"] || "").trim();
-      const liveCount = tabletCountByCart[cid] || 0;
+      const liveCount = (tabletsByCart[cid] || []).length;
       stationedTablets += liveCount;
 
       const latest = latestLogByCart[cid];
       if (latest && latest["動作類型"] !== "學期歸還") {
-        const signedCount = Number(latest["設備數量"] || 0);
-        if (signedCount !== liveCount) mismatchCount++;
+        const diff = diffSnapshot(latest);
+        if (diff.hasDiff || Number(latest["設備數量"] || 0) !== liveCount) {
+          mismatchCount++;
+        }
       }
     });
 
@@ -122,7 +171,7 @@ export default function ClassroomView({
       stationedTablets,
       mismatchCount,
     };
-  }, [cartData, tabletCountByCart, latestLogByCart]);
+  }, [cartData, tabletsByCart, latestLogByCart, diffSnapshot]);
 
   // 過濾後的平板車卡片清單
   const filteredCarts = useMemo(() => {
@@ -355,14 +404,15 @@ export default function ClassroomView({
                 const cid = String(cart["平板車ID編號"] || "");
                 const status = String(cart["狀態"] || "");
                 const isStationed = status.includes("班級駐點");
-                const liveCount = tabletCountByCart[cid] || 0;
+                const liveCount = (tabletsByCart[cid] || []).length;
                 const latest = latestLogByCart[cid];
-                const signedCount =
-                  latest && latest["動作類型"] !== "學期歸還"
-                    ? Number(latest["設備數量"] || 0)
-                    : null;
+                const latestDiff =
+                  latest && latest["動作類型"] !== "學期歸還" ? diffSnapshot(latest) : null;
+                const signedCount = latestDiff ? Number(latest["設備數量"] || 0) : null;
                 const hasMismatch =
-                  isStationed && signedCount !== null && signedCount !== liveCount;
+                  isStationed &&
+                  latestDiff !== null &&
+                  (latestDiff.hasDiff || signedCount !== liveCount);
 
                 return (
                   <div
@@ -420,11 +470,21 @@ export default function ClassroomView({
                         <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
                           目前載具：{liveCount} 台
                         </span>
-                        {hasMismatch && (
-                          <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-medium flex items-center gap-1">
+                        {hasMismatch && latest && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowMatchedList(false);
+                              setSnapshotLog(latest);
+                            }}
+                            className="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-medium flex items-center gap-1 transition-colors"
+                            title="點擊比對異動設備明細"
+                          >
                             <AlertTriangle className="w-3 h-3" />
-                            簽領時 {signedCount} 台（請確認調撥）
-                          </span>
+                            {latestDiff && (latestDiff.removed.length > 0 || latestDiff.added.length > 0)
+                              ? `異動：少${latestDiff.removed.length} / 多${latestDiff.added.length}（點我看明細）`
+                              : `簽領時 ${signedCount} 台（點我看明細）`}
+                          </button>
                         )}
                       </div>
 
@@ -592,15 +652,38 @@ export default function ClassroomView({
                         {log["鑰匙交付數"] || "—"}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 px-2 text-xs text-blue-600 hover:bg-blue-50"
-                          onClick={() => setSnapshotLog(log)}
-                        >
-                          {log["設備數量"] || 0} 台明細
-                        </Button>
+                        {(() => {
+                          const cid = String(log["平板車ID"] || "").trim();
+                          const isLatestActive =
+                            latestLogByCart[cid]?.["紀錄ID"] === log["紀錄ID"] &&
+                            log["動作類型"] !== "學期歸還";
+                          const diff = isLatestActive ? diffSnapshot(log) : null;
+                          const changed = diff && diff.hasDiff;
+
+                          return (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className={`h-7 px-2 text-xs ${
+                                changed
+                                  ? "text-amber-700 bg-amber-50 hover:bg-amber-100"
+                                  : "text-blue-600 hover:bg-blue-50"
+                              }`}
+                              onClick={() => {
+                                setShowMatchedList(false);
+                                setSnapshotLog(log);
+                              }}
+                            >
+                              {log["設備數量"] || 0} 台
+                              {diff
+                                ? changed
+                                  ? ` (異動: -${diff.removed.length}/+${diff.added.length})`
+                                  : " (一致)"
+                                : " 明細"}
+                            </Button>
+                          );
+                        })()}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         {log["簽名檔連結"] ? (
@@ -687,55 +770,153 @@ export default function ClassroomView({
         </DialogContent>
       </Dialog>
 
-      {/* ── 簽領快照明細彈窗 ──────────────────────────────────────── */}
+      {/* ── 簽領快照明細與自動比對彈窗 ────────────────────────────── */}
       <Dialog open={Boolean(snapshotLog)} onOpenChange={(o) => !o && setSnapshotLog(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-sm">
-              {snapshotLog?.["紀錄ID"]} · 設備與點交快照
+              {snapshotLog?.["紀錄ID"]} · 設備快照比對結果
             </DialogTitle>
             <DialogDescription className="text-xs">
               {snapshotLog?.["簽領時間"]} · {snapshotLog?.["平板車ID"]} ·{" "}
               {snapshotLog?.["班級位置"]} ({snapshotLog?.["保管導師"]})
             </DialogDescription>
           </DialogHeader>
-          {snapshotLog && (
-            <div className="space-y-3 text-xs">
-              <div>
-                <div className="text-slate-500 mb-1">配件點交確認</div>
-                <div className="bg-slate-50 border border-slate-100 rounded-md p-2.5 text-slate-700">
-                  {snapshotLog["配件檢查"] || "無記錄"}
-                </div>
-              </div>
-              {snapshotLog["備註"] && (
-                <div>
-                  <div className="text-slate-500 mb-1">備註</div>
-                  <div className="bg-amber-50 border border-amber-100 rounded-md p-2.5 text-amber-900">
-                    {snapshotLog["備註"]}
+          {snapshotLog &&
+            (() => {
+              const diff = diffSnapshot(snapshotLog);
+              return (
+                <div className="space-y-3 text-xs">
+                  {/* 狀態摘要橫幅 */}
+                  <div
+                    className={`rounded-lg border p-3 flex items-center justify-between gap-2 ${
+                      diff.snapIds.length === 0
+                        ? "bg-slate-50 border-slate-200 text-slate-600"
+                        : diff.hasDiff
+                        ? "bg-amber-50 border-amber-200 text-amber-900"
+                        : "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 font-semibold">
+                      {diff.hasDiff ? (
+                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      )}
+                      <span>
+                        {diff.snapIds.length === 0
+                          ? "無設備快照資料"
+                          : diff.hasDiff
+                          ? `與目前「平板資料」比對有差異（移出 ${diff.removed.length} 台、補入 ${diff.added.length} 台）`
+                          : `目前車內 ${diff.liveCount} 台與簽領當下完全一致`}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              )}
-              <div>
-                <div className="text-slate-500 mb-1">
-                  當時車內設備ID（共 {snapshotLog["設備數量"] || 0} 台）
-                </div>
-                <div className="bg-slate-50 border border-slate-100 rounded-md p-2.5 max-h-48 overflow-y-auto flex flex-wrap gap-1.5">
-                  {String(snapshotLog["設備ID快照"] || "")
-                    .split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                    .map((id) => (
-                      <Badge key={id} variant="secondary" className="font-mono text-[10px]">
-                        {id}
-                      </Badge>
-                    ))}
-                  {!snapshotLog["設備ID快照"] && (
-                    <span className="text-slate-400">無快照紀錄</span>
+
+                  {/* 移出 / 遺失設備 + 目前最新去向 */}
+                  {diff.removed.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="font-semibold text-rose-700 flex items-center gap-1">
+                        <span>● 簽領時在車上，現在已不在此車（{diff.removed.length} 台）</span>
+                      </div>
+                      <div className="bg-rose-50/70 border border-rose-200 rounded-md divide-y divide-rose-100">
+                        {diff.removed.map(({ id, current }) => (
+                          <div key={id} className="px-3 py-2 flex items-center justify-between gap-2">
+                            <div>
+                              <span className="font-mono font-bold text-rose-900">{id}</span>
+                              {current && (
+                                <span className="text-slate-600 ml-2">
+                                  {current["型號"] || current["設備類型"] || ""}
+                                  {current["設備編號"] ? ` (${current["設備編號"]})` : ""}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-rose-800 shrink-0">
+                              {current
+                                ? `目前：${current["平板車ID"] ? `${current["平板車ID"]} 車` : "未綁車"} · ${current["設備狀態"] || "狀態未知"}`
+                                : "已從平板資料移除"}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 後續新補入設備 */}
+                  {diff.added.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="font-semibold text-blue-700">
+                        ● 簽領後新補入此車（{diff.added.length} 台）
+                      </div>
+                      <div className="bg-blue-50/70 border border-blue-200 rounded-md divide-y divide-blue-100">
+                        {diff.added.map((t) => {
+                          const id = String(t["設備ID"] || "");
+                          return (
+                            <div key={id} className="px-3 py-2 flex items-center justify-between gap-2">
+                              <div>
+                                <span className="font-mono font-bold text-blue-900">{id}</span>
+                                <span className="text-slate-600 ml-2">
+                                  {t["型號"] || t["設備類型"] || ""}
+                                  {t["設備編號"] ? ` (${t["設備編號"]})` : ""}
+                                </span>
+                              </div>
+                              <span className="text-[11px] text-blue-800 shrink-0">
+                                {t["設備狀態"] || "正常"}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 一致設備清單（可摺疊） */}
+                  {diff.matched.length > 0 && (
+                    <div className="border border-slate-200 rounded-md bg-slate-50/60">
+                      <button
+                        type="button"
+                        onClick={() => setShowMatchedList((v) => !v)}
+                        className="w-full px-3 py-2 flex items-center justify-between text-xs font-medium text-emerald-800 hover:bg-slate-100/70 rounded-md"
+                      >
+                        <span>● 一致無異動設備（{diff.matched.length} 台）</span>
+                        <span className="text-[11px] text-slate-500">
+                          {showMatchedList ? "收合清單" : "展開查看型號"}
+                        </span>
+                      </button>
+                      {showMatchedList && (
+                        <div className="px-3 pb-2.5 pt-1 border-t border-slate-200 max-h-44 overflow-y-auto divide-y divide-slate-100">
+                          {diff.matched.map(({ id, current }) => (
+                            <div key={id} className="py-1 flex items-center justify-between text-[11px]">
+                              <span className="font-mono text-slate-800 font-medium">{id}</span>
+                              <span className="text-slate-500">
+                                {current
+                                  ? `${current["型號"] || current["設備類型"] || "未指定"} · ${current["設備狀態"] || ""}`
+                                  : ""}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div>
+                    <div className="text-slate-500 mb-1">配件點交確認</div>
+                    <div className="bg-slate-50 border border-slate-100 rounded-md p-2.5 text-slate-700">
+                      {snapshotLog["配件檢查"] || "無記錄"}
+                    </div>
+                  </div>
+                  {snapshotLog["備註"] && (
+                    <div>
+                      <div className="text-slate-500 mb-1">備註</div>
+                      <div className="bg-amber-50 border border-amber-100 rounded-md p-2.5 text-amber-900">
+                        {snapshotLog["備註"]}
+                      </div>
+                    </div>
                   )}
                 </div>
-              </div>
-            </div>
-          )}
+              );
+            })()}
         </DialogContent>
       </Dialog>
     </div>

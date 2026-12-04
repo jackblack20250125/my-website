@@ -115,6 +115,7 @@ export default function CartSignView({
 }: CartSignViewProps) {
   const [selectedCartId, setSelectedCartId] = useState(initialCartId);
   const [showTablets, setShowTablets] = useState(false);
+  const [flaggedIds, setFlaggedIds] = useState<string[]>([]);
 
   // Google 登入與導師驗證
   const gsiBtnRef = useRef<HTMLDivElement | null>(null);
@@ -158,8 +159,9 @@ export default function CartSignView({
     [cartData, selectedCartId]
   );
 
-  // 依目前車號狀態預選動作類型
+  // 依目前車號狀態預選動作類型，換車時清空異常標記
   useEffect(() => {
+    setFlaggedIds([]);
     if (!currentCart) return;
     const status = String(currentCart["狀態"] || "");
     if (status.includes("班級駐點")) {
@@ -337,6 +339,17 @@ export default function CartSignView({
     try {
       const sigBase64 = sigPadRef.current.toDataURL("image/png");
       const snapshotIds = cartTablets.map((t) => String(t["設備ID"] || "").trim()).filter(Boolean);
+      const flaggedText =
+        flaggedIds.length > 0
+          ? `[點交異常設備: ${flaggedIds
+              .map((id) => {
+                const t = cartTablets.find((r) => String(r["設備ID"] || "").trim() === id);
+                const model = t ? String(t["型號"] || t["設備類型"] || "").trim() : "";
+                return model ? `${id}(${model})` : id;
+              })
+              .join("、")}]`
+          : "";
+      const combinedNote = [flaggedText, note.trim()].filter(Boolean).join(" ");
 
       const res = await fetch(API_URL, {
         method: "POST",
@@ -354,7 +367,7 @@ export default function CartSignView({
           tabletSnapshot: snapshotIds.join(", "),
           checklist: checkedItems.join("、"),
           signatureBase64: sigBase64,
-          note: note.trim(),
+          note: combinedNote,
         }),
       });
       const json = await res.json();
@@ -450,6 +463,7 @@ export default function CartSignView({
                 onClick={() => {
                   setReceipt(null);
                   setNote("");
+                  setFlaggedIds([]);
                 }}
               >
                 繼續簽領其他車次
@@ -597,23 +611,62 @@ export default function CartSignView({
                 )}
               </button>
               {showTablets && (
-                <div className="px-3 pb-3 pt-1 border-t border-slate-100 max-h-40 overflow-y-auto">
+                <div className="px-3 pb-3 pt-2 border-t border-slate-100 space-y-2">
                   {cartTablets.length === 0 ? (
-                    <p className="text-[11px] text-slate-400 py-2">
+                    <p className="text-[11px] text-slate-400 py-1">
                       此車目前無綁定載具資料
                     </p>
                   ) : (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {cartTablets.map((t) => (
-                        <Badge
-                          key={t._rowId}
-                          variant="secondary"
-                          className="font-mono text-[10px] bg-slate-100 text-slate-700"
-                        >
-                          {t["設備ID"]}
-                        </Badge>
-                      ))}
-                    </div>
+                    <>
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span>點擊任一設備可標記「缺機 / 損壞」，送出時自動附於備註</span>
+                        {flaggedIds.length > 0 && (
+                          <span className="font-semibold text-rose-600">
+                            已標記 {flaggedIds.length} 台異常
+                          </span>
+                        )}
+                      </div>
+                      <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-md">
+                        {cartTablets.map((t) => {
+                          const id = String(t["設備ID"] || "").trim();
+                          const isFlagged = flaggedIds.includes(id);
+                          return (
+                            <button
+                              key={t._rowId || id}
+                              type="button"
+                              onClick={() =>
+                                setFlaggedIds((prev) =>
+                                  prev.includes(id)
+                                    ? prev.filter((x) => x !== id)
+                                    : [...prev, id]
+                                )
+                              }
+                              className={`w-full px-2.5 py-1.5 flex items-center justify-between text-left text-[11px] transition-colors ${
+                                isFlagged
+                                  ? "bg-rose-50 text-rose-900"
+                                  : "hover:bg-slate-50 text-slate-700"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="font-mono font-semibold">{id}</span>
+                                <span className="text-slate-500 truncate">
+                                  {t["型號"] || t["設備類型"] || ""}
+                                </span>
+                              </div>
+                              <span
+                                className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] ${
+                                  isFlagged
+                                    ? "bg-rose-600 text-white font-semibold"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                {isFlagged ? "標記異常" : String(t["設備狀態"] || "正常")}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
                   )}
                 </div>
               )}
