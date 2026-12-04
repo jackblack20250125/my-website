@@ -1,3 +1,5 @@
+export type SheetRow = Record<string, string | number | undefined>;
+
 export interface ColDef {
   key: string;
   label: string;
@@ -51,12 +53,30 @@ export const cartColumns: ColDef[] = [
   { key: "備註",         label: "備註",       defaultVisible: false, filterable: false },
 ];
 
+export interface SignLogRecord {
+  _rowId?: string;
+  紀錄ID: string;
+  簽領時間: string;
+  動作類型: string;
+  平板車ID: string;
+  鑰匙編號: string;
+  鑰匙交付數: string;
+  班級位置: string;
+  保管導師: string;
+  驗證信箱: string;
+  設備數量: string;
+  設備ID快照: string;
+  配件檢查: string;
+  簽名檔連結: string;
+  備註: string;
+}
+
 // ── 左側選單配置（未來新增第5格、第6格只需在此陣列加項目） ─────────────
 export const MENU_ITEMS: MenuItem[] = [
   { id: "dashboard",  label: "Dashboard",  iconName: "LayoutDashboard", description: "統計總資料" },
   { id: "tablets",    label: "平板資料",    iconName: "Tablet",          description: "載具清單與篩選" },
   { id: "carts",      label: "平板車資料",  iconName: "Bus",             description: "車載配置與狀態" },
-  { id: "classrooms", label: "教室資料",    iconName: "School",          badge: "規劃中", description: "班級空間配置" },
+  { id: "classrooms", label: "教室駐點",    iconName: "School",          description: "班級簽領與 QR 管理" },
   // { id: "ext5",    label: "第五格功能",  iconName: "Layers",          badge: "預留" },
   // { id: "ext6",    label: "第六格功能",  iconName: "Layers",          badge: "預留" },
 ];

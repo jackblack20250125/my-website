@@ -414,7 +414,10 @@ export default function DataTable({
                         val === "可借用" ||
                         val.includes("正常") ||
                         val.includes("正常使用");
-                      const isInUse = val.includes("借出");
+                      const isInUse =
+                        val.includes("借出") ||
+                        val.includes("班級駐點") ||
+                        val.includes("使用中");
                       const isBad =
                         val.includes("維修") ||
                         val.includes("報廢") ||

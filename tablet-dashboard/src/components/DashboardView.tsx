@@ -50,7 +50,7 @@ export default function DashboardView({
       ["正常", "正常使用"].some((s) => String(d["狀態"] || "").includes(s))
     ).length;
     const inUse = cartData.filter((d) =>
-      ["使用中", "借出"].some((s) => String(d["狀態"] || "").includes(s))
+      ["使用中", "借出", "班級駐點"].some((s) => String(d["狀態"] || "").includes(s))
     ).length;
     const issue = total - normal - inUse;
     return { total, normal, inUse, issue };
