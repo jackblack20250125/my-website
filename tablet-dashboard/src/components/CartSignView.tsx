@@ -122,6 +122,7 @@ export default function CartSignView({
 
   // 表單欄位
   const [actionType, setActionType] = useState<"領取駐點" | "學期歸還" | "異動交接">("領取駐點");
+  const [returnMode, setReturnMode] = useState<"key_only" | "move_to_center">("key_only");
   const [classroom, setClassroom] = useState("");
   const [teacherName, setTeacherName] = useState("");
   const [keyCount, setKeyCount] = useState<string>("2把");
@@ -345,7 +346,20 @@ export default function CartSignView({
               })
               .join("、")}]`
           : "";
-      const combinedNote = [flaggedText, note.trim()].filter(Boolean).join(" ");
+      const currentLoc = currentCart ? String(currentCart["所在位置"] || "").trim() : "";
+      const nextLocation =
+        actionType === "學期歸還"
+          ? returnMode === "key_only"
+            ? currentLoc || classroom.trim()
+            : "資訊中心"
+          : classroom.trim();
+      const returnTag =
+        actionType === "學期歸還"
+          ? returnMode === "key_only"
+            ? `[僅還鑰匙，車留原處: ${nextLocation}]`
+            : "[連車移回資訊中心]"
+          : "";
+      const combinedNote = [returnTag, flaggedText, note.trim()].filter(Boolean).join(" ");
 
       const res = await fetch(API_URL, {
         method: "POST",
@@ -358,6 +372,7 @@ export default function CartSignView({
           keyId: currentCart ? formatKeyId(currentCart["鑰匙編號"]) : "",
           keyCount,
           classroom: classroom.trim(),
+          nextLocation,
           teacherName: teacherName.trim(),
           tabletCount: cartTablets.length,
           tabletSnapshot: snapshotIds.join(", "),
@@ -771,6 +786,53 @@ export default function CartSignView({
                   ))}
                 </div>
               </div>
+
+              {/* 歸還時選擇車體位置是否變動 */}
+              {actionType === "學期歸還" && (
+                <div className="space-y-2">
+                  <Label className="text-sm sm:text-base font-semibold text-slate-700">
+                    歸還後平板車位置
+                  </Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setReturnMode("key_only")}
+                      className={`py-3 px-3 rounded-xl text-sm sm:text-base font-bold border text-left transition-all ${
+                        returnMode === "key_only"
+                          ? "bg-gradient-to-r from-indigo-500 to-blue-600 text-white border-indigo-500 shadow-md shadow-indigo-500/20"
+                          : "ios-glass-subtle text-slate-700 hover:bg-white/80"
+                      }`}
+                    >
+                      <div>僅還鑰匙（車留原處）</div>
+                      <div
+                        className={`text-xs font-normal mt-0.5 ${
+                          returnMode === "key_only" ? "text-indigo-100" : "text-slate-500"
+                        }`}
+                      >
+                        位置維持：{String(currentCart?.["所在位置"] || "").trim() || classroom || "原班級"}
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReturnMode("move_to_center")}
+                      className={`py-3 px-3 rounded-xl text-sm sm:text-base font-bold border text-left transition-all ${
+                        returnMode === "move_to_center"
+                          ? "bg-gradient-to-r from-teal-500 to-cyan-600 text-white border-teal-500 shadow-md shadow-teal-500/20"
+                          : "ios-glass-subtle text-slate-700 hover:bg-white/80"
+                      }`}
+                    >
+                      <div>連車推回資訊中心</div>
+                      <div
+                        className={`text-xs font-normal mt-0.5 ${
+                          returnMode === "move_to_center" ? "text-teal-100" : "text-slate-500"
+                        }`}
+                      >
+                        位置將更新為：資訊中心
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* 班級、導師姓名 */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
