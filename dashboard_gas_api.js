@@ -136,10 +136,13 @@ function doPost(e) {
         payload.note || '',
       ]);
 
-      // 3. 同步更新【平板車資料】最新狀態（對齊 DashboardView 妥善率狀態字眼）
+      // 3. 同步更新【平板車資料】最新狀態（支援僅還鑰匙、車留原位置）
       const isReturn = actionType === '學期歸還';
+      const nextLocation = payload.nextLocation
+        ? String(payload.nextLocation).trim()
+        : (isReturn ? '資訊中心' : classroom);
       updateCartStatus_(cartSheet, cartId, {
-        location: isReturn ? '資訊中心' : classroom,
+        location: nextLocation,
         manager: isReturn ? '資訊組' : teacherName,
         status: isReturn ? '正常' : '班級駐點',
       });
