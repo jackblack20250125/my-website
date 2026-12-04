@@ -69,6 +69,7 @@ interface VerifiedUser {
   name: string;
   classroom: string;
   registered: boolean;
+  recalledFromLogs?: boolean;
 }
 
 interface SignReceipt {
@@ -121,7 +122,9 @@ export default function CartSignView({
   const [verifiedUser, setVerifiedUser] = useState<VerifiedUser | null>(null);
 
   // 表單欄位
-  const [actionType, setActionType] = useState<"領取駐點" | "學期歸還" | "異動交接">("領取駐點");
+  const [actionType, setActionType] = useState<
+    "領取駐點" | "臨時借用" | "學期歸還" | "異動交接"
+  >("領取駐點");
   const [returnMode, setReturnMode] = useState<"key_only" | "move_to_center">("key_only");
   const [classroom, setClassroom] = useState("");
   const [teacherName, setTeacherName] = useState("");
@@ -156,9 +159,13 @@ export default function CartSignView({
     [cartData, selectedCartId]
   );
 
-  // 依目前車號狀態預選動作類型，換車時清空異常標記
+  // 依車號狀態與使用者身分預選動作類型，換車時清空異常標記
   useEffect(() => {
     setFlaggedIds([]);
+    if (verifiedUser && !verifiedUser.registered) {
+      setActionType("臨時借用");
+      return;
+    }
     if (!currentCart) return;
     const status = String(currentCart["狀態"] || "");
     if (status.includes("班級駐點")) {
@@ -166,7 +173,7 @@ export default function CartSignView({
     } else {
       setActionType("領取駐點");
     }
-  }, [currentCart]);
+  }, [currentCart, verifiedUser]);
 
   // 撈出綁在此平板車上的所有載具
   const cartTablets = useMemo(() => {
@@ -225,6 +232,7 @@ export default function CartSignView({
               name: u.name || u.googleName || "",
               classroom: u.classroom || "",
               registered: Boolean(u.registered),
+              recalledFromLogs: Boolean(u.recalledFromLogs),
             });
             setTeacherName(u.name || u.googleName || "");
             if (u.classroom) {
@@ -445,7 +453,7 @@ export default function CartSignView({
                 </div>
               </div>
               <div>
-                <div className="text-xs text-slate-500">班級 / 保管導師</div>
+                <div className="text-xs text-slate-500">班級 / 簽領人</div>
                 <div className="font-semibold text-slate-900 mt-0.5">
                   {receipt.classroom} · {receipt.teacherName}
                 </div>
@@ -710,7 +718,8 @@ export default function CartSignView({
                 </div>
                 {!verifiedUser.registered && (
                   <div className="text-xs sm:text-sm text-amber-800 font-medium">
-                    ※ 名單尚無此信箱預設班級，請於下方手動確認班級與姓名
+                    ※ 非導師名單／任課老師：請確認姓名與使用教室
+                    {verifiedUser.recalledFromLogs ? "（已自動帶入上次姓名）" : ""}
                   </div>
                 )}
               </div>
@@ -769,15 +778,17 @@ export default function CartSignView({
                 <Label className="text-sm sm:text-base font-semibold text-slate-700">
                   簽領動作類型
                 </Label>
-                <div className="grid grid-cols-3 gap-2.5">
-                  {(["領取駐點", "學期歸還", "異動交接"] as const).map((t) => (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {(["領取駐點", "臨時借用", "學期歸還", "異動交接"] as const).map((t) => (
                     <button
                       key={t}
                       type="button"
                       onClick={() => setActionType(t)}
                       className={`py-3 px-2 rounded-xl text-sm sm:text-base font-bold border transition-all ${
                         actionType === t
-                          ? "bg-gradient-to-r from-teal-500 to-cyan-600 text-white border-teal-500 shadow-md shadow-teal-500/20"
+                          ? t === "臨時借用"
+                            ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white border-amber-500 shadow-md shadow-amber-500/20"
+                            : "bg-gradient-to-r from-teal-500 to-cyan-600 text-white border-teal-500 shadow-md shadow-teal-500/20"
                           : "ios-glass-subtle text-slate-700 hover:bg-white/80"
                       }`}
                     >
@@ -785,6 +796,11 @@ export default function CartSignView({
                     </button>
                   ))}
                 </div>
+                {actionType === "臨時借用" && (
+                  <div className="text-xs sm:text-sm text-amber-900 bg-amber-500/15 border border-amber-300/70 rounded-xl px-3.5 py-2.5">
+                    <strong>臨時借用模式：</strong>僅寫入簽領紀錄留存憑證，<strong>不會覆蓋</strong>此車原本的駐點班級與長期保管人。
+                  </div>
+                )}
               </div>
 
               {/* 歸還時選擇車體位置是否變動 */}
@@ -834,15 +850,19 @@ export default function CartSignView({
                 </div>
               )}
 
-              {/* 班級、導師姓名 */}
+              {/* 班級/教室、簽領人姓名 */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-2">
                   <Label htmlFor="classroom" className="text-sm sm:text-base font-semibold text-slate-700">
-                    {actionType === "學期歸還" ? "歸還班級" : "放置班級 / 教室"}
+                    {actionType === "學期歸還"
+                      ? "歸還班級"
+                      : actionType === "臨時借用"
+                      ? "借用班級 / 專科教室"
+                      : "放置班級 / 教室"}
                   </Label>
                   <Input
                     id="classroom"
-                    placeholder="例：301班 / 高一2班"
+                    placeholder="例：301班 / 生物教室"
                     className="h-11 text-base bg-white/70 border-white/80 rounded-xl"
                     value={classroom}
                     onChange={(e) => setClassroom(e.target.value)}
@@ -851,11 +871,11 @@ export default function CartSignView({
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="teacherName" className="text-sm sm:text-base font-semibold text-slate-700">
-                    保管導師姓名
+                    簽領 / 保管人姓名
                   </Label>
                   <Input
                     id="teacherName"
-                    placeholder="導師姓名"
+                    placeholder="請輸入中文姓名"
                     className="h-11 text-base bg-white/70 border-white/80 rounded-xl"
                     value={teacherName}
                     onChange={(e) => setTeacherName(e.target.value)}

@@ -68,16 +68,18 @@ function doPost(e) {
 
     const ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
 
-    // ── Action 1：登入後查詢導師身分 ──────────────────────────
+    // ── Action 1：登入後查詢導師身分（若無則自動回溯歷史簽領姓名） ──
     if (action === 'verifyUser') {
       const teacher = lookupTeacher_(ss, auth.email);
+      const recalledName = teacher.found ? '' : lookupNameFromLogs_(ss, auth.email);
       return jsonOut({
         status: 'success',
         user: {
           email: auth.email,
           googleName: auth.name,
           registered: teacher.found,
-          name: teacher.found ? teacher.name : auth.name,
+          recalledFromLogs: Boolean(recalledName),
+          name: teacher.found ? teacher.name : (recalledName || auth.name),
           classroom: teacher.found ? teacher.classroom : '',
         },
       });
@@ -136,16 +138,18 @@ function doPost(e) {
         payload.note || '',
       ]);
 
-      // 3. 同步更新【平板車資料】最新狀態（支援僅還鑰匙、車留原位置）
-      const isReturn = actionType === '學期歸還';
-      const nextLocation = payload.nextLocation
-        ? String(payload.nextLocation).trim()
-        : (isReturn ? '資訊中心' : classroom);
-      updateCartStatus_(cartSheet, cartId, {
-        location: nextLocation,
-        manager: isReturn ? '資訊組' : teacherName,
-        status: isReturn ? '正常' : '班級駐點',
-      });
+      // 3. 同步更新【平板車資料】最新狀態（臨時借用僅寫紀錄，不覆蓋原駐點）
+      if (actionType !== '臨時借用') {
+        const isReturn = actionType === '學期歸還';
+        const nextLocation = payload.nextLocation
+          ? String(payload.nextLocation).trim()
+          : (isReturn ? '資訊中心' : classroom);
+        updateCartStatus_(cartSheet, cartId, {
+          location: nextLocation,
+          manager: isReturn ? '資訊組' : teacherName,
+          status: isReturn ? '正常' : '班級駐點',
+        });
+      }
 
       return jsonOut({
         status: 'success',
@@ -214,6 +218,44 @@ function lookupTeacher_(ss, email) {
     }
   }
   return { found: false };
+}
+
+/**
+ * 若不在導師對照表內，從簽領紀錄由新到舊找回該信箱曾填過的姓名
+ */
+function lookupNameFromLogs_(ss, email) {
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.LOG);
+  if (!sheet || sheet.getLastRow() <= 1) return '';
+
+  const data = sheet.getDataRange().getDisplayValues();
+  const headers = data[0].map((h) => String(h).trim());
+  const idxEmail = headers.indexOf('驗證信箱');
+  const idxName = headers.indexOf('保管導師');
+  if (idxEmail === -1 || idxName === -1) return '';
+
+  const target = email.trim().toLowerCase();
+  for (let i = data.length - 1; i >= 1; i--) {
+    if (String(data[i][idxEmail]).trim().toLowerCase() === target) {
+      const name = String(data[i][idxName]).trim();
+      if (name) return name;
+    }
+  }
+  return '';
+}
+
+/**
+ * 一次性更新：替【駐點簽領紀錄】C 欄下拉選單補入「臨時借用」
+ */
+function upgradeActionTypeValidation() {
+  const ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.LOG);
+  if (!sheet) return;
+  const dataRows = sheet.getMaxRows() - 1;
+  const rule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(['領取駐點', '臨時借用', '學期歸還', '異動交接'], true)
+    .setAllowInvalid(false)
+    .build();
+  sheet.getRange(2, 3, dataRows, 1).setDataValidation(rule);
 }
 
 function updateCartStatus_(cartSheet, cartId, updates) {
