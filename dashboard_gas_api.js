@@ -115,13 +115,16 @@ function doPost(e) {
         sigUrl = file.getUrl();
       }
 
+      const rawKeyId = String(payload.keyId || '').trim();
+      const safeKeyId = rawKeyId ? `'${rawKeyId}` : '';
+
       // 2. 寫入【駐點簽領紀錄】（對應 14 欄）
       logSheet.appendRow([
         recordId,
         now,
         actionType,
         cartId,
-        payload.keyId || '',
+        safeKeyId,
         payload.keyCount || '',
         classroom,
         teacherName,

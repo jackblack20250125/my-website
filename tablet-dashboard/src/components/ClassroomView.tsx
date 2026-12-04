@@ -1,11 +1,19 @@
 import { useState, useMemo, useRef } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import type { SignLogRecord, SheetRow } from "@/types";
+import { formatKeyId } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -37,6 +45,9 @@ import {
   ExternalLink,
   History,
   UserCheck,
+  MapPin,
+  User,
+  RotateCcw,
 } from "lucide-react";
 
 interface ClassroomViewProps {
@@ -55,6 +66,9 @@ export default function ClassroomView({
   onStartSign,
 }: ClassroomViewProps) {
   const [cartFilter, setCartFilter] = useState<"all" | "stationed">("all");
+  const [locationFilter, setLocationFilter] = useState<string>("all");
+  const [managerFilter, setManagerFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [cartSearch, setCartSearch] = useState("");
   const [logSearch, setLogSearch] = useState("");
   const [actionFilter, setActionFilter] = useState<string>("all");
@@ -173,23 +187,67 @@ export default function ClassroomView({
     };
   }, [cartData, tabletsByCart, latestLogByCart, diffSnapshot]);
 
+  // 位置與保管人篩選選項
+  const { locationOptions, managerOptions, statusOptions } = useMemo(() => {
+    const locs = new Set<string>();
+    const mgrs = new Set<string>();
+    const stats = new Set<string>();
+    cartData.forEach((c) => {
+      const loc = String(c["所在位置"] || "").trim();
+      const mgr = String(c["管理者"] || "").trim();
+      const st = String(c["狀態"] || "").trim();
+      if (loc) locs.add(loc);
+      if (mgr) mgrs.add(mgr);
+      if (st) stats.add(st);
+    });
+    return {
+      locationOptions: Array.from(locs).sort((a, b) => a.localeCompare(b, "zh-TW")),
+      managerOptions: Array.from(mgrs).sort((a, b) => a.localeCompare(b, "zh-TW")),
+      statusOptions: Array.from(stats).sort((a, b) => a.localeCompare(b, "zh-TW")),
+    };
+  }, [cartData]);
+
   // 過濾後的平板車卡片清單
   const filteredCarts = useMemo(() => {
     const q = cartSearch.trim().toLowerCase();
     return cartData.filter((c) => {
-      const status = String(c["狀態"] || "");
+      const loc = String(c["所在位置"] || "").trim();
+      const mgr = String(c["管理者"] || "").trim();
+      const status = String(c["狀態"] || "").trim();
+      const keyFormatted = formatKeyId(c["鑰匙編號"]);
+
       if (cartFilter === "stationed" && !status.includes("班級駐點")) {
         return false;
       }
+      if (locationFilter !== "all" && loc !== locationFilter) return false;
+      if (managerFilter !== "all" && mgr !== managerFilter) return false;
+      if (statusFilter !== "all" && status !== statusFilter) return false;
+
       if (!q) return true;
       return [
         c["平板車ID編號"],
-        c["所在位置"],
-        c["管理者"],
+        loc,
+        mgr,
+        keyFormatted,
         c["鑰匙編號"],
       ].some((v) => String(v || "").toLowerCase().includes(q));
     });
-  }, [cartData, cartFilter, cartSearch]);
+  }, [cartData, cartFilter, locationFilter, managerFilter, statusFilter, cartSearch]);
+
+  const hasCartFilters =
+    cartFilter !== "all" ||
+    locationFilter !== "all" ||
+    managerFilter !== "all" ||
+    statusFilter !== "all" ||
+    cartSearch.trim() !== "";
+
+  const resetCartFilters = () => {
+    setCartFilter("all");
+    setLocationFilter("all");
+    setManagerFilter("all");
+    setStatusFilter("all");
+    setCartSearch("");
+  };
 
   // 過濾後的簽領紀錄表
   const filteredLogs = useMemo(() => {
@@ -231,7 +289,7 @@ export default function ClassroomView({
     if (!srcCanvas) return;
 
     const cart = cartData.find((c) => String(c["平板車ID編號"]) === cartId);
-    const keyNo = cart ? String(cart["鑰匙編號"] || "") : "";
+    const keyNo = cart ? formatKeyId(cart["鑰匙編號"]) : "";
 
     const pad = 28;
     const footerH = 64;
@@ -265,7 +323,7 @@ export default function ClassroomView({
     <div className="space-y-5 pb-8">
       {/* ── 1. 頂部 KPI 摘要 ──────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card className="border-slate-200 bg-white shadow-sm">
+        <Card>
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <div className="text-xs text-slate-500">班級駐點車數</div>
@@ -273,13 +331,13 @@ export default function ClassroomView({
                 {loading ? <Skeleton className="h-7 w-12" /> : summary.stationedCount}
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-teal-500/15 text-teal-700 flex items-center justify-center">
               <School className="w-5 h-5" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 bg-white shadow-sm">
+        <Card>
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <div className="text-xs text-slate-500">駐點中載具總數</div>
@@ -287,13 +345,13 @@ export default function ClassroomView({
                 {loading ? <Skeleton className="h-7 w-12" /> : summary.stationedTablets}
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-700 flex items-center justify-center">
               <Tablet className="w-5 h-5" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 bg-white shadow-sm">
+        <Card>
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <div className="text-xs text-slate-500">非駐點 / 待命車數</div>
@@ -301,13 +359,13 @@ export default function ClassroomView({
                 {loading ? <Skeleton className="h-7 w-12" /> : summary.standbyCount}
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-slate-500/15 text-slate-700 flex items-center justify-center">
               <Bus className="w-5 h-5" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 bg-white shadow-sm">
+        <Card>
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <div className="text-xs text-slate-500">設備數量異動警示</div>
@@ -337,53 +395,113 @@ export default function ClassroomView({
       </div>
 
       {/* ── 2. 各平板車駐點狀態與 QR Code 產製 ─────────────────────── */}
-      <Card className="border-slate-200 bg-white shadow-sm">
-        <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <CardTitle className="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
-              <Bus className="w-4 h-4 text-teal-600" />
-              平板車班級駐點與 QR Code 簽領入口
-            </CardTitle>
-            <p className="text-xs text-slate-500 mt-0.5">
-              下載 QR Code 貼於車體與鑰匙牌，導師手機掃碼登入學校帳號即可簽領或歸還
-            </p>
+      <Card>
+        <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-white/60 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
+                <Bus className="w-4 h-4 text-teal-600" />
+                平板車班級駐點與 QR Code 簽領入口
+              </CardTitle>
+              <p className="text-xs text-slate-500 mt-0.5">
+                顯示結果：{filteredCarts.length} / {cartData.length} 台 · 下載 QR Code 貼於車體與鑰匙牌
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl ios-glass-subtle p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setCartFilter("all")}
+                  className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
+                    cartFilter === "all"
+                      ? "bg-white/90 text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  全部 ({cartData.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCartFilter("stationed")}
+                  className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
+                    cartFilter === "stationed"
+                      ? "bg-white/90 text-teal-700 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  駐點中 ({summary.stationedCount})
+                </button>
+              </div>
+
+              <div className="relative w-44 sm:w-52">
+                <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                <Input
+                  placeholder="搜尋車號、鑰匙、位置、保管..."
+                  className="pl-8 h-8 text-xs bg-white/65 border-white/75 rounded-xl"
+                  value={cartSearch}
+                  onChange={(e) => setCartSearch(e.target.value)}
+                />
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setCartFilter("all")}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  cartFilter === "all"
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                全部 ({cartData.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setCartFilter("stationed")}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  cartFilter === "stationed"
-                    ? "bg-white text-teal-700 shadow-sm"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                駐點中 ({summary.stationedCount})
-              </button>
-            </div>
+          {/* 位置 / 保管 / 狀態 多維度篩選列 */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Select value={locationFilter} onValueChange={setLocationFilter}>
+              <SelectTrigger className="h-8 w-[140px] sm:w-[155px] text-xs bg-white/65 border-white/75 rounded-xl">
+                <SelectValue placeholder="篩選位置" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" className="text-xs">位置：全部</SelectItem>
+                {locationOptions.map((loc) => (
+                  <SelectItem key={loc} value={loc} className="text-xs">
+                    {loc}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-            <div className="relative w-44 sm:w-52">
-              <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-slate-400" />
-              <Input
-                placeholder="搜尋車號、班級、導師..."
-                className="pl-8 h-8 text-xs bg-slate-50"
-                value={cartSearch}
-                onChange={(e) => setCartSearch(e.target.value)}
-              />
-            </div>
+            <Select value={managerFilter} onValueChange={setManagerFilter}>
+              <SelectTrigger className="h-8 w-[140px] sm:w-[155px] text-xs bg-white/65 border-white/75 rounded-xl">
+                <SelectValue placeholder="篩選保管人" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" className="text-xs">保管：全部</SelectItem>
+                {managerOptions.map((mgr) => (
+                  <SelectItem key={mgr} value={mgr} className="text-xs">
+                    {mgr}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="h-8 w-[135px] sm:w-[145px] text-xs bg-white/65 border-white/75 rounded-xl">
+                <SelectValue placeholder="篩選狀態" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" className="text-xs">狀態：全部</SelectItem>
+                {statusOptions.map((st) => (
+                  <SelectItem key={st} value={st} className="text-xs">
+                    {st}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {hasCartFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 px-2.5 text-xs text-rose-600 hover:bg-rose-50/80 rounded-xl"
+                onClick={resetCartFilters}
+              >
+                <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                重設篩選
+              </Button>
+            )}
           </div>
         </CardHeader>
 
@@ -391,7 +509,7 @@ export default function ClassroomView({
           {loading && cartData.length === 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {Array.from({ length: 6 }).map((_, idx) => (
-                <Skeleton key={idx} className="h-44 rounded-xl" />
+                <Skeleton key={idx} className="h-44 rounded-2xl" />
               ))}
             </div>
           ) : filteredCarts.length === 0 ? (
@@ -402,6 +520,7 @@ export default function ClassroomView({
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {filteredCarts.map((cart) => {
                 const cid = String(cart["平板車ID編號"] || "");
+                const keyNo = formatKeyId(cart["鑰匙編號"]);
                 const status = String(cart["狀態"] || "");
                 const isStationed = status.includes("班級駐點");
                 const liveCount = (tabletsByCart[cid] || []).length;
@@ -417,58 +536,52 @@ export default function ClassroomView({
                 return (
                   <div
                     key={cart._rowId || cid}
-                    className={`rounded-xl border p-4 flex flex-col justify-between gap-3 transition-shadow hover:shadow-md ${
+                    className={`rounded-2xl p-4 flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 ${
                       isStationed
-                        ? "border-teal-200/80 bg-teal-50/20"
-                        : "border-slate-200 bg-white"
+                        ? "ios-glass-card ring-1 ring-teal-400/50"
+                        : "ios-glass-subtle hover:bg-white/75"
                     }`}
                   >
-                    <div className="space-y-2.5">
+                    <div className="space-y-3">
+                      {/* ── 最上方放大強調：位置 + 保管 ── */}
                       <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-sm text-slate-900">
-                              {cid}
-                            </span>
-                            {cart["鑰匙編號"] && (
-                              <Badge
-                                variant="outline"
-                                className="text-[10px] font-mono bg-slate-50 text-slate-600"
-                              >
-                                <KeyRound className="w-2.5 h-2.5 mr-1" />
-                                {cart["鑰匙編號"]}
-                              </Badge>
-                            )}
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-1.5 text-lg sm:text-xl font-black text-slate-900 tracking-tight leading-snug">
+                            <MapPin className="w-4 h-4 text-teal-600 shrink-0" />
+                            <span className="truncate">{cart["所在位置"] || "未指定位置"}</span>
                           </div>
-                          <div className="text-xs text-slate-500 mt-1">
-                            位置：
-                            <span className="font-semibold text-slate-800">
-                              {cart["所在位置"] || "未指定"}
-                            </span>
-                            {" · "}
-                            保管：
-                            <span className="font-semibold text-slate-800">
-                              {cart["管理者"] || "未指定"}
-                            </span>
+                          <div className="flex items-center gap-1.5 text-sm sm:text-base font-bold text-teal-800 leading-tight">
+                            <User className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                            <span className="truncate">保管：{cart["管理者"] || "未指定"}</span>
                           </div>
                         </div>
 
                         <Badge
-                          className={`text-[11px] shrink-0 font-medium ${
+                          className={`text-[11px] shrink-0 font-medium rounded-full px-2.5 py-0.5 ${
                             isStationed
-                              ? "bg-teal-600 text-white hover:bg-teal-700"
+                              ? "bg-gradient-to-r from-teal-500 to-cyan-600 text-white border-0 shadow-sm"
                               : status.includes("正常")
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
-                              : "bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100"
+                              ? "bg-emerald-500/15 text-emerald-800 border border-emerald-300/60"
+                              : "bg-amber-500/15 text-amber-800 border border-amber-300/60"
                           }`}
                         >
                           {status || "未知"}
                         </Badge>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
-                          目前載具：{liveCount} 台
+                      {/* ── 次要識別：車號、鑰匙編號、綁定台數 ── */}
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="px-2 py-0.5 rounded-lg bg-slate-900/5 border border-slate-900/10 font-mono font-bold text-slate-800">
+                          車號 {cid}
+                        </span>
+                        {keyNo && (
+                          <span className="px-2 py-0.5 rounded-lg bg-indigo-500/10 border border-indigo-300/40 font-mono font-semibold text-indigo-800 flex items-center gap-1">
+                            <KeyRound className="w-3 h-3" />
+                            鑰匙 {keyNo}
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded-lg bg-slate-900/5 text-slate-700 font-medium">
+                          {liveCount} 台
                         </span>
                         {hasMismatch && latest && (
                           <button
@@ -477,19 +590,19 @@ export default function ClassroomView({
                               setShowMatchedList(false);
                               setSnapshotLog(latest);
                             }}
-                            className="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-medium flex items-center gap-1 transition-colors"
+                            className="px-2 py-0.5 rounded-lg bg-amber-100/90 hover:bg-amber-200 text-amber-900 font-medium flex items-center gap-1 transition-colors"
                             title="點擊比對異動設備明細"
                           >
                             <AlertTriangle className="w-3 h-3" />
                             {latestDiff && (latestDiff.removed.length > 0 || latestDiff.added.length > 0)
-                              ? `異動：少${latestDiff.removed.length} / 多${latestDiff.added.length}（點我看明細）`
-                              : `簽領時 ${signedCount} 台（點我看明細）`}
+                              ? `異動：少${latestDiff.removed.length}/多${latestDiff.added.length}`
+                              : `簽領 ${signedCount} 台`}
                           </button>
                         )}
                       </div>
 
                       {latest && (
-                        <div className="text-[11px] text-slate-500 bg-white/80 border border-slate-100 rounded-lg px-2.5 py-2 space-y-0.5">
+                        <div className="text-[11px] text-slate-500 bg-white/60 border border-white/80 rounded-xl px-2.5 py-2 space-y-0.5">
                           <div className="flex items-center justify-between">
                             <span className="font-medium text-slate-700">
                               最近：{latest["動作類型"]}（{latest["保管導師"]}）
@@ -508,12 +621,12 @@ export default function ClassroomView({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 pt-1 border-t border-slate-100">
+                    <div className="flex items-center gap-2 pt-2 border-t border-white/60">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="flex-1 h-8 text-xs"
+                        className="flex-1 h-8 text-xs rounded-xl bg-white/65 border-white/80 hover:bg-white"
                         onClick={() => {
                           setCopied(false);
                           setQrCartId(cid);
@@ -525,7 +638,7 @@ export default function ClassroomView({
                       <Button
                         type="button"
                         size="sm"
-                        className="flex-1 h-8 text-xs bg-teal-600 hover:bg-teal-700 text-white"
+                        className="flex-1 h-8 text-xs rounded-xl bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-600 hover:to-cyan-700 text-white shadow-md shadow-teal-500/20"
                         onClick={() => onStartSign(cid)}
                       >
                         <PenTool className="w-3.5 h-3.5 mr-1.5" />
@@ -541,8 +654,8 @@ export default function ClassroomView({
       </Card>
 
       {/* ── 3. 駐點簽領歷史紀錄表 ──────────────────────────────────── */}
-      <Card className="border-slate-200 bg-white shadow-sm">
-        <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <Card>
+        <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-white/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <History className="w-4 h-4 text-teal-600" />
             <CardTitle className="text-sm sm:text-base font-bold text-slate-800">
@@ -647,8 +760,8 @@ export default function ClassroomView({
                           {log["驗證信箱"]}
                         </div>
                       </TableCell>
-                      <TableCell className="text-[11px] text-slate-600 whitespace-nowrap">
-                        {log["鑰匙編號"] ? `${log["鑰匙編號"]} · ` : ""}
+                      <TableCell className="text-[11px] text-slate-600 whitespace-nowrap font-mono">
+                        {log["鑰匙編號"] ? `${formatKeyId(log["鑰匙編號"])} · ` : ""}
                         {log["鑰匙交付數"] || "—"}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">

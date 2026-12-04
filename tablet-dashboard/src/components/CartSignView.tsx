@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import SignaturePad from "signature_pad";
 import { API_URL, GOOGLE_CLIENT_ID, ALLOWED_DOMAIN } from "@/config";
 import type { SheetRow } from "@/types";
+import { formatKeyId } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,12 +98,7 @@ const CHECKLIST_OPTIONS = [
   "車內載具數量與序號核對無誤",
 ];
 
-const KEY_COUNT_OPTIONS = [
-  "1把（資訊組留存備份）",
-  "2把（全數交付導師）",
-  "備用鑰匙移交",
-  "無鑰匙",
-];
+const KEY_COUNT_OPTIONS = ["未領", "1把", "2把"] as const;
 
 export default function CartSignView({
   initialCartId = "",
@@ -128,7 +124,7 @@ export default function CartSignView({
   const [actionType, setActionType] = useState<"領取駐點" | "學期歸還" | "異動交接">("領取駐點");
   const [classroom, setClassroom] = useState("");
   const [teacherName, setTeacherName] = useState("");
-  const [keyCount, setKeyCount] = useState(KEY_COUNT_OPTIONS[0]);
+  const [keyCount, setKeyCount] = useState<string>("2把");
   const [checkedItems, setCheckedItems] = useState<string[]>([...CHECKLIST_OPTIONS]);
   const [note, setNote] = useState("");
 
@@ -359,7 +355,7 @@ export default function CartSignView({
           idToken: verifiedUser.idToken,
           actionType,
           cartId: selectedCartId,
-          keyId: currentCart ? String(currentCart["鑰匙編號"] || "") : "",
+          keyId: currentCart ? formatKeyId(currentCart["鑰匙編號"]) : "",
           keyCount,
           classroom: classroom.trim(),
           teacherName: teacherName.trim(),
@@ -397,7 +393,7 @@ export default function CartSignView({
   if (receipt) {
     return (
       <div className="max-w-lg mx-auto w-full py-4 space-y-4">
-        <Card className="border-emerald-200 bg-white shadow-md">
+        <Card className="border-emerald-300/60">
           <CardHeader className="bg-emerald-50/70 border-b border-emerald-100 pb-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
@@ -515,8 +511,8 @@ export default function CartSignView({
       </div>
 
       {/* 1. 平板車選擇與設備點交清單 */}
-      <Card className="border-slate-200 bg-white shadow-sm">
-        <CardHeader className="py-3 px-4 border-b border-slate-100 flex flex-row items-center justify-between">
+      <Card>
+        <CardHeader className="py-3 px-4 border-b border-white/60 flex flex-row items-center justify-between">
           <CardTitle className="text-sm font-bold text-slate-800 flex items-center gap-2">
             <Bus className="w-4 h-4 text-teal-600" />
             1. 確認平板車與車內載具
@@ -548,9 +544,10 @@ export default function CartSignView({
               <SelectContent>
                 {cartData.map((c) => {
                   const id = String(c["平板車ID編號"] || "");
+                  const keyNo = formatKeyId(c["鑰匙編號"]);
                   return (
                     <SelectItem key={c._rowId || id} value={id} className="text-xs">
-                      {id}（鑰匙：{c["鑰匙編號"] || "無"}｜目前：{c["所在位置"] || "未填"}）
+                      {id}（鑰匙：{keyNo || "無"}｜目前：{c["所在位置"] || "未填"}）
                     </SelectItem>
                   );
                 })}
@@ -559,13 +556,13 @@ export default function CartSignView({
           </div>
 
           {currentCart && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 rounded-lg p-3 border border-slate-100 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 ios-glass-subtle rounded-xl p-3 text-xs">
               <div>
                 <div className="text-[11px] text-slate-400 flex items-center gap-1">
                   <KeyRound className="w-3 h-3" /> 鑰匙編號
                 </div>
                 <div className="font-mono font-bold text-slate-800 mt-0.5">
-                  {currentCart["鑰匙編號"] || "—"}
+                  {formatKeyId(currentCart["鑰匙編號"]) || "—"}
                 </div>
               </div>
               <div>
@@ -593,7 +590,7 @@ export default function CartSignView({
 
           {/* 車內設備明細展開區 */}
           {selectedCartId && (
-            <div className="border border-slate-100 rounded-lg bg-white">
+            <div className="rounded-xl ios-glass-subtle">
               <button
                 type="button"
                 onClick={() => setShowTablets((v) => !v)}
@@ -676,8 +673,8 @@ export default function CartSignView({
       </Card>
 
       {/* 2. Google 學校帳號驗證 */}
-      <Card className="border-slate-200 bg-white shadow-sm">
-        <CardHeader className="py-3 px-4 border-b border-slate-100">
+      <Card>
+        <CardHeader className="py-3 px-4 border-b border-white/60">
           <CardTitle className="text-sm font-bold text-slate-800 flex items-center gap-2">
             <UserCheck className="w-4 h-4 text-teal-600" />
             2. 學校 Google 帳號驗證
@@ -743,8 +740,8 @@ export default function CartSignView({
       {/* 3. 點交明細與手寫簽名（登入後解鎖） */}
       {verifiedUser && (
         <form onSubmit={handleSubmit}>
-          <Card className="border-slate-200 bg-white shadow-sm">
-            <CardHeader className="py-3 px-4 border-b border-slate-100">
+          <Card>
+            <CardHeader className="py-3 px-4 border-b border-white/60">
               <CardTitle className="text-sm font-bold text-slate-800">
                 3. 點交確認與手寫簽名
               </CardTitle>
@@ -801,21 +798,36 @@ export default function CartSignView({
                 </div>
               </div>
 
-              {/* 鑰匙交付數 */}
+              {/* 鑰匙點交狀況（預設 2把 + 紅字提醒） */}
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-600">鑰匙點交狀況</Label>
-                <Select value={keyCount} onValueChange={setKeyCount}>
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {KEY_COUNT_OPTIONS.map((opt) => (
-                      <SelectItem key={opt} value={opt} className="text-xs">
-                        {opt}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <Label className="text-xs font-semibold text-rose-600 flex items-center gap-1">
+                    <KeyRound className="w-3.5 h-3.5" />
+                    鑰匙點交狀況（預設：2把）
+                  </Label>
+                  <span className="text-[11px] font-semibold text-rose-600">
+                    ※ 請依實際交付數量點選確認
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {KEY_COUNT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setKeyCount(opt)}
+                      className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-all ${
+                        keyCount === opt
+                          ? "bg-gradient-to-r from-rose-500 to-rose-600 text-white border-rose-500 shadow-md shadow-rose-500/20"
+                          : "ios-glass-subtle text-slate-700 hover:bg-white/80"
+                      }`}
+                    >
+                      {opt === "2把" ? "2把（預設）" : opt}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] font-medium text-rose-600">
+                  注意：系統預設交付【2把】鑰匙，若未領取或只領 1 把請務必切換。
+                </p>
               </div>
 
               {/* 點交檢核 */}

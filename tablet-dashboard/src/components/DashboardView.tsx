@@ -88,8 +88,8 @@ export default function DashboardView({
   return (
     <div className="space-y-5 pb-6">
       {/* 頂部系統狀態條 (風格參考 N-Cloud 7 領域資訊彩色進度條) */}
-      <Card className="border-slate-200 bg-white shadow-sm overflow-hidden">
-        <CardHeader className="py-2.5 px-3 sm:py-3 sm:px-5 border-b border-slate-100 flex flex-row items-center justify-between">
+      <Card className="overflow-hidden">
+        <CardHeader className="py-2.5 px-3 sm:py-3 sm:px-5 border-b border-white/60 flex flex-row items-center justify-between">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-500" />
             <CardTitle className="text-xs sm:text-sm font-semibold text-slate-800">
@@ -254,8 +254,8 @@ export default function DashboardView({
       {/* 下方雙欄資訊展示區 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
         {/* 左側：平板車即時分佈與容量概況 */}
-        <Card className="border-slate-200 shadow-sm bg-white">
-          <CardHeader className="py-2.5 px-3 sm:py-3.5 sm:px-4 border-b border-slate-100 flex flex-row items-center justify-between">
+        <Card>
+          <CardHeader className="py-2.5 px-3 sm:py-3.5 sm:px-4 border-b border-white/60 flex flex-row items-center justify-between">
             <div className="flex items-center gap-2">
               <Bus className="w-4 h-4 text-purple-600" />
               <CardTitle className="text-xs sm:text-sm font-semibold text-slate-800">
@@ -283,7 +283,7 @@ export default function DashboardView({
                 {cartData.slice(0, 10).map((cart, idx) => (
                   <div
                     key={idx}
-                    className="p-2.5 rounded-lg border border-slate-100 bg-slate-50/60 hover:bg-slate-100/70 transition-colors flex items-center justify-between"
+                    className="p-2.5 rounded-xl ios-glass-subtle hover:bg-white/75 transition-colors flex items-center justify-between"
                   >
                     <div>
                       <div className="font-semibold text-xs text-slate-800">
@@ -309,8 +309,8 @@ export default function DashboardView({
         </Card>
 
         {/* 右側：載具規格與計畫分佈 */}
-        <Card className="border-slate-200 shadow-sm bg-white">
-          <CardHeader className="py-2.5 px-3 sm:py-3.5 sm:px-4 border-b border-slate-100 flex flex-row items-center justify-between">
+        <Card>
+          <CardHeader className="py-2.5 px-3 sm:py-3.5 sm:px-4 border-b border-white/60 flex flex-row items-center justify-between">
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-blue-600" />
               <CardTitle className="text-xs sm:text-sm font-semibold text-slate-800">
@@ -334,7 +334,7 @@ export default function DashboardView({
               </div>
               <div className="space-y-1.5">
                 {modelBreakdown.slice(0, 4).map(([model, count]) => (
-                  <div key={model} className="flex items-center justify-between text-xs py-1 px-2 rounded bg-slate-50 border border-slate-100">
+                  <div key={model} className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg ios-glass-subtle">
                     <span className="text-slate-700 font-medium">{model}</span>
                     <Badge variant="secondary" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
                       {count} 台
@@ -354,7 +354,7 @@ export default function DashboardView({
                   <Badge
                     key={project}
                     variant="outline"
-                    className="text-xs font-normal border-slate-200 bg-white py-1 px-2 text-slate-700"
+                    className="text-xs font-normal border-white/75 bg-white/55 py-1 px-2 text-slate-700"
                   >
                     {project}: <strong className="ml-1 text-slate-900">{count}</strong>
                   </Badge>

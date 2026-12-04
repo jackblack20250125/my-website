@@ -17,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { Search, LayoutGrid, ArrowUpDown, ArrowUp, ArrowDown, X, ChevronDown } from "lucide-react";
 import type { ColDef } from "@/types";
+import { formatKeyId } from "@/lib/utils";
 
 interface DataTableProps {
   title: string;
@@ -121,8 +122,8 @@ export default function DataTable({
   }, [processed, statusKey]);
 
   return (
-    <Card className="shadow-sm border-slate-200 overflow-hidden flex flex-col flex-1 min-h-0 bg-white">
-      <CardHeader className="p-3 sm:pb-3 sm:p-5 border-b border-slate-100 shrink-0">
+    <Card className="overflow-hidden flex flex-col flex-1 min-h-0">
+      <CardHeader className="p-3 sm:pb-3 sm:p-5 border-b border-white/60 shrink-0">
         <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-2.5 sm:gap-3">
           {/* 左側標題與篩選結果標籤 */}
           <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -441,9 +442,10 @@ export default function DataTable({
                         </TableCell>
                       );
                     }
+                    const displayVal = c.key === "鑰匙編號" ? formatKeyId(val) : val;
                     return (
                       <TableCell key={c.key} className="whitespace-nowrap py-2.5">
-                        {val || "-"}
+                        {displayVal || "-"}
                       </TableCell>
                     );
                   })}
