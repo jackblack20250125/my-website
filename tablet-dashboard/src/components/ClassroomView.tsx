@@ -1,76 +1,743 @@
+import { useState, useMemo, useRef } from "react";
+import { QRCodeCanvas } from "qrcode.react";
+import type { SignLogRecord, SheetRow } from "@/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { School, CheckCircle2, Clock, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  School,
+  Bus,
+  KeyRound,
+  Tablet,
+  QrCode,
+  PenTool,
+  AlertTriangle,
+  CheckCircle2,
+  Search,
+  Copy,
+  Check,
+  Download,
+  ExternalLink,
+  History,
+  UserCheck,
+} from "lucide-react";
 
-export default function ClassroomView() {
+interface ClassroomViewProps {
+  cartData: SheetRow[];
+  tabletData: SheetRow[];
+  logData: SignLogRecord[];
+  loading: boolean;
+  onStartSign: (cartId: string) => void;
+}
+
+export default function ClassroomView({
+  cartData,
+  tabletData,
+  logData,
+  loading,
+  onStartSign,
+}: ClassroomViewProps) {
+  const [cartFilter, setCartFilter] = useState<"all" | "stationed">("all");
+  const [cartSearch, setCartSearch] = useState("");
+  const [logSearch, setLogSearch] = useState("");
+  const [actionFilter, setActionFilter] = useState<string>("all");
+
+  // QR Code 彈窗狀態
+  const [qrCartId, setQrCartId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const qrWrapRef = useRef<HTMLDivElement | null>(null);
+
+  // 設備快照檢視彈窗
+  const [snapshotLog, setSnapshotLog] = useState<SignLogRecord | null>(null);
+
+  // 每台平板車目前的實際綁定載具數
+  const tabletCountByCart = useMemo(() => {
+    const counts: Record<string, number> = {};
+    tabletData.forEach((t) => {
+      const cid = String(t["平板車ID"] || "").trim();
+      if (cid) counts[cid] = (counts[cid] || 0) + 1;
+    });
+    return counts;
+  }, [tabletData]);
+
+  // 由新到舊排序的簽領紀錄
+  const sortedLogs = useMemo(() => {
+    return [...logData].sort((a, b) =>
+      String(b["簽領時間"] || "").localeCompare(String(a["簽領時間"] || ""))
+    );
+  }, [logData]);
+
+  // 找出每台平板車最新一筆簽領紀錄
+  const latestLogByCart = useMemo(() => {
+    const map: Record<string, SignLogRecord> = {};
+    sortedLogs.forEach((log) => {
+      const cid = String(log["平板車ID"] || "").trim();
+      if (cid && !map[cid]) {
+        map[cid] = log;
+      }
+    });
+    return map;
+  }, [sortedLogs]);
+
+  // 摘要統計
+  const summary = useMemo(() => {
+    const stationedCarts = cartData.filter((c) =>
+      String(c["狀態"] || "").includes("班級駐點")
+    );
+    let stationedTablets = 0;
+    let mismatchCount = 0;
+
+    stationedCarts.forEach((c) => {
+      const cid = String(c["平板車ID編號"] || "").trim();
+      const liveCount = tabletCountByCart[cid] || 0;
+      stationedTablets += liveCount;
+
+      const latest = latestLogByCart[cid];
+      if (latest && latest["動作類型"] !== "學期歸還") {
+        const signedCount = Number(latest["設備數量"] || 0);
+        if (signedCount !== liveCount) mismatchCount++;
+      }
+    });
+
+    return {
+      stationedCount: stationedCarts.length,
+      standbyCount: cartData.length - stationedCarts.length,
+      stationedTablets,
+      mismatchCount,
+    };
+  }, [cartData, tabletCountByCart, latestLogByCart]);
+
+  // 過濾後的平板車卡片清單
+  const filteredCarts = useMemo(() => {
+    const q = cartSearch.trim().toLowerCase();
+    return cartData.filter((c) => {
+      const status = String(c["狀態"] || "");
+      if (cartFilter === "stationed" && !status.includes("班級駐點")) {
+        return false;
+      }
+      if (!q) return true;
+      return [
+        c["平板車ID編號"],
+        c["所在位置"],
+        c["管理者"],
+        c["鑰匙編號"],
+      ].some((v) => String(v || "").toLowerCase().includes(q));
+    });
+  }, [cartData, cartFilter, cartSearch]);
+
+  // 過濾後的簽領紀錄表
+  const filteredLogs = useMemo(() => {
+    const q = logSearch.trim().toLowerCase();
+    return sortedLogs.filter((log) => {
+      if (actionFilter !== "all" && log["動作類型"] !== actionFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return [
+        log["紀錄ID"],
+        log["平板車ID"],
+        log["班級位置"],
+        log["保管導師"],
+        log["驗證信箱"],
+        log["備註"],
+      ].some((v) => String(v || "").toLowerCase().includes(q));
+    });
+  }, [sortedLogs, actionFilter, logSearch]);
+
+  const buildSignUrl = (cartId: string) => {
+    const base = `${window.location.origin}${window.location.pathname}`;
+    return `${base}?mode=sign&cart=${encodeURIComponent(cartId)}`;
+  };
+
+  const handleCopyUrl = async (cartId: string) => {
+    try {
+      await navigator.clipboard.writeText(buildSignUrl(cartId));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // 忽略瀏覽器剪貼簿限制
+    }
+  };
+
+  // 下載含車號標籤的 QR Code PNG，方便直接列印張貼
+  const handleDownloadQr = (cartId: string) => {
+    const srcCanvas = qrWrapRef.current?.querySelector("canvas");
+    if (!srcCanvas) return;
+
+    const cart = cartData.find((c) => String(c["平板車ID編號"]) === cartId);
+    const keyNo = cart ? String(cart["鑰匙編號"] || "") : "";
+
+    const pad = 28;
+    const footerH = 64;
+    const out = document.createElement("canvas");
+    out.width = srcCanvas.width + pad * 2;
+    out.height = srcCanvas.height + pad * 2 + footerH;
+
+    const ctx = out.getContext("2d");
+    if (!ctx) return;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(srcCanvas, pad, pad);
+
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 20px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`平板車 ${cartId}${keyNo ? ` · 鑰匙 ${keyNo}` : ""}`, out.width / 2, srcCanvas.height + pad + 30);
+
+    ctx.fillStyle = "#64748b";
+    ctx.font = "13px sans-serif";
+    ctx.fillText("掃描進行電子簽領 / 歸還 / 設備核對", out.width / 2, srcCanvas.height + pad + 54);
+
+    const a = document.createElement("a");
+    a.href = out.toDataURL("image/png");
+    a.download = `QR_${cartId}.png`;
+    a.click();
+  };
+
   return (
-    <div className="space-y-5 pb-6">
-      {/* 模組狀態資訊卡 */}
-      <Card className="border-slate-200 bg-white shadow-sm">
-        <CardHeader className="py-3 px-3.5 sm:py-4 sm:px-5 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center font-bold shrink-0">
-              <School className="w-4 h-4" />
-            </div>
+    <div className="space-y-5 pb-8">
+      {/* ── 1. 頂部 KPI 摘要 ──────────────────────────────────────── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Card className="border-slate-200 bg-white shadow-sm">
+          <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <CardTitle className="text-sm sm:text-base font-bold text-slate-800">
-                第四格：教室資料管理模組
-              </CardTitle>
-              <p className="text-xs text-slate-500 mt-0.5">
-                各班級與專科教室之平板借還、固定充電車配置與空間盤點功能
-              </p>
-            </div>
-          </div>
-          <Badge className="bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 font-normal text-xs shrink-0">
-            <Clock className="w-3 h-3 mr-1" /> 建置規劃中
-          </Badge>
-        </CardHeader>
-        <CardContent className="p-3.5 sm:p-6 space-y-4 sm:space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/70">
-              <div className="font-semibold text-xs text-slate-700 mb-1 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-teal-600" /> 1. 普通班級配置
+              <div className="text-xs text-slate-500">班級駐點車數</div>
+              <div className="text-2xl font-black text-teal-700 mt-1">
+                {loading ? <Skeleton className="h-7 w-12" /> : summary.stationedCount}
               </div>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                預計整合各年級普通班（國一、國二、國三等）班級置放平板數量與保管人資訊。
-              </p>
             </div>
-            <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/70">
-              <div className="font-semibold text-xs text-slate-700 mb-1 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" /> 2. 專科/電腦教室
+            <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
+              <School className="w-5 h-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-slate-200 bg-white shadow-sm">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div>
+              <div className="text-xs text-slate-500">駐點中載具總數</div>
+              <div className="text-2xl font-black text-slate-800 mt-1">
+                {loading ? <Skeleton className="h-7 w-12" /> : summary.stationedTablets}
               </div>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                記錄專科教室、創客教室、科技中心之固定設備與隨車支援數量。
-              </p>
             </div>
-            <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/70">
-              <div className="font-semibold text-xs text-slate-700 mb-1 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-purple-600" /> 3. 預約與借用紀錄
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <Tablet className="w-5 h-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-slate-200 bg-white shadow-sm">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div>
+              <div className="text-xs text-slate-500">非駐點 / 待命車數</div>
+              <div className="text-2xl font-black text-slate-700 mt-1">
+                {loading ? <Skeleton className="h-7 w-12" /> : summary.standbyCount}
               </div>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                預留與 Google Calendar 或線上簽核對接，掌握全校教室即時借還動態。
-              </p>
             </div>
+            <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+              <Bus className="w-5 h-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-slate-200 bg-white shadow-sm">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div>
+              <div className="text-xs text-slate-500">設備數量異動警示</div>
+              <div
+                className={`text-2xl font-black mt-1 ${
+                  summary.mismatchCount > 0 ? "text-amber-600" : "text-emerald-600"
+                }`}
+              >
+                {loading ? <Skeleton className="h-7 w-12" /> : summary.mismatchCount}
+              </div>
+            </div>
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                summary.mismatchCount > 0
+                  ? "bg-amber-50 text-amber-600"
+                  : "bg-emerald-50 text-emerald-600"
+              }`}
+            >
+              {summary.mismatchCount > 0 ? (
+                <AlertTriangle className="w-5 h-5" />
+              ) : (
+                <CheckCircle2 className="w-5 h-5" />
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ── 2. 各平板車駐點狀態與 QR Code 產製 ─────────────────────── */}
+      <Card className="border-slate-200 bg-white shadow-sm">
+        <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
+              <Bus className="w-4 h-4 text-teal-600" />
+              平板車班級駐點與 QR Code 簽領入口
+            </CardTitle>
+            <p className="text-xs text-slate-500 mt-0.5">
+              下載 QR Code 貼於車體與鑰匙牌，導師手機掃碼登入學校帳號即可簽領或歸還
+            </p>
           </div>
 
-          {/* 未來第5格、第6格擴充指引 */}
-          <div className="p-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/40 flex items-start gap-3">
-            <Sparkles className="w-5 h-5 text-indigo-500 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <h4 className="text-xs font-semibold text-slate-800">
-                模組擴充架構說明（支援第 5 格、第 6 格...）
-              </h4>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                系統已採用模組化路由設計。當你有新的功能想加入（如「報修追蹤」、「盤點紀錄」或「耗材管理」），只需在{" "}
-                <code className="text-slate-700 bg-slate-100 px-1 py-0.5 rounded text-[11px]">
-                  src/types.ts
-                </code>{" "}
-                的選單配置中新增項目，並建立對應內容視圖，左側側欄便會自動加入新格位並支援無縫切換！
-              </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setCartFilter("all")}
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                  cartFilter === "all"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                全部 ({cartData.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setCartFilter("stationed")}
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                  cartFilter === "stationed"
+                    ? "bg-white text-teal-700 shadow-sm"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                駐點中 ({summary.stationedCount})
+              </button>
             </div>
+
+            <div className="relative w-44 sm:w-52">
+              <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-slate-400" />
+              <Input
+                placeholder="搜尋車號、班級、導師..."
+                className="pl-8 h-8 text-xs bg-slate-50"
+                value={cartSearch}
+                onChange={(e) => setCartSearch(e.target.value)}
+              />
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-4 sm:p-5">
+          {loading && cartData.length === 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <Skeleton key={idx} className="h-44 rounded-xl" />
+              ))}
+            </div>
+          ) : filteredCarts.length === 0 ? (
+            <div className="text-center py-12 text-xs text-slate-400">
+              沒有符合條件的平板車資料
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredCarts.map((cart) => {
+                const cid = String(cart["平板車ID編號"] || "");
+                const status = String(cart["狀態"] || "");
+                const isStationed = status.includes("班級駐點");
+                const liveCount = tabletCountByCart[cid] || 0;
+                const latest = latestLogByCart[cid];
+                const signedCount =
+                  latest && latest["動作類型"] !== "學期歸還"
+                    ? Number(latest["設備數量"] || 0)
+                    : null;
+                const hasMismatch =
+                  isStationed && signedCount !== null && signedCount !== liveCount;
+
+                return (
+                  <div
+                    key={cart._rowId || cid}
+                    className={`rounded-xl border p-4 flex flex-col justify-between gap-3 transition-shadow hover:shadow-md ${
+                      isStationed
+                        ? "border-teal-200/80 bg-teal-50/20"
+                        : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-sm text-slate-900">
+                              {cid}
+                            </span>
+                            {cart["鑰匙編號"] && (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] font-mono bg-slate-50 text-slate-600"
+                              >
+                                <KeyRound className="w-2.5 h-2.5 mr-1" />
+                                {cart["鑰匙編號"]}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="text-xs text-slate-500 mt-1">
+                            位置：
+                            <span className="font-semibold text-slate-800">
+                              {cart["所在位置"] || "未指定"}
+                            </span>
+                            {" · "}
+                            保管：
+                            <span className="font-semibold text-slate-800">
+                              {cart["管理者"] || "未指定"}
+                            </span>
+                          </div>
+                        </div>
+
+                        <Badge
+                          className={`text-[11px] shrink-0 font-medium ${
+                            isStationed
+                              ? "bg-teal-600 text-white hover:bg-teal-700"
+                              : status.includes("正常")
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                              : "bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100"
+                          }`}
+                        >
+                          {status || "未知"}
+                        </Badge>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
+                          目前載具：{liveCount} 台
+                        </span>
+                        {hasMismatch && (
+                          <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-medium flex items-center gap-1">
+                            <AlertTriangle className="w-3 h-3" />
+                            簽領時 {signedCount} 台（請確認調撥）
+                          </span>
+                        )}
+                      </div>
+
+                      {latest && (
+                        <div className="text-[11px] text-slate-500 bg-white/80 border border-slate-100 rounded-lg px-2.5 py-2 space-y-0.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium text-slate-700">
+                              最近：{latest["動作類型"]}（{latest["保管導師"]}）
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-400">
+                              {String(latest["簽領時間"] || "").slice(0, 16)}
+                            </span>
+                          </div>
+                          {latest["驗證信箱"] && (
+                            <div className="font-mono text-[10px] text-teal-700 flex items-center gap-1 truncate">
+                              <UserCheck className="w-3 h-3 shrink-0" />
+                              {latest["驗證信箱"]}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1 border-t border-slate-100">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 h-8 text-xs"
+                        onClick={() => {
+                          setCopied(false);
+                          setQrCartId(cid);
+                        }}
+                      >
+                        <QrCode className="w-3.5 h-3.5 mr-1.5 text-slate-600" />
+                        QR Code
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="flex-1 h-8 text-xs bg-teal-600 hover:bg-teal-700 text-white"
+                        onClick={() => onStartSign(cid)}
+                      >
+                        <PenTool className="w-3.5 h-3.5 mr-1.5" />
+                        {isStationed ? "歸還 / 交接" : "現場簽領"}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* ── 3. 駐點簽領歷史紀錄表 ──────────────────────────────────── */}
+      <Card className="border-slate-200 bg-white shadow-sm">
+        <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <History className="w-4 h-4 text-teal-600" />
+            <CardTitle className="text-sm sm:text-base font-bold text-slate-800">
+              駐點簽領紀錄（共 {filteredLogs.length} 筆）
+            </CardTitle>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+              {[
+                { val: "all", label: "全部" },
+                { val: "領取駐點", label: "領取" },
+                { val: "學期歸還", label: "歸還" },
+                { val: "異動交接", label: "交接" },
+              ].map((opt) => (
+                <button
+                  key={opt.val}
+                  type="button"
+                  onClick={() => setActionFilter(opt.val)}
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                    actionFilter === opt.val
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-48 sm:w-56">
+              <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-slate-400" />
+              <Input
+                placeholder="搜尋紀錄、導師、信箱..."
+                className="pl-8 h-8 text-xs bg-slate-50"
+                value={logSearch}
+                onChange={(e) => setLogSearch(e.target.value)}
+              />
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-slate-50">
+                <TableRow className="text-xs">
+                  <TableHead className="whitespace-nowrap">簽領時間</TableHead>
+                  <TableHead className="whitespace-nowrap">動作</TableHead>
+                  <TableHead className="whitespace-nowrap">平板車</TableHead>
+                  <TableHead className="whitespace-nowrap">班級</TableHead>
+                  <TableHead className="whitespace-nowrap">保管導師 / 驗證信箱</TableHead>
+                  <TableHead className="whitespace-nowrap">鑰匙點交</TableHead>
+                  <TableHead className="whitespace-nowrap">設備快照</TableHead>
+                  <TableHead className="whitespace-nowrap">簽名</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredLogs.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={8}
+                      className="text-center py-12 text-xs text-slate-400"
+                    >
+                      目前尚無簽領紀錄
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredLogs.map((log, i) => (
+                    <TableRow
+                      key={log._rowId || `${log["紀錄ID"]}_${i}`}
+                      className="text-xs hover:bg-slate-50/80"
+                    >
+                      <TableCell className="font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                        {log["簽領時間"]}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge
+                          variant="outline"
+                          className={`text-[11px] ${
+                            log["動作類型"] === "領取駐點"
+                              ? "bg-teal-50 text-teal-700 border-teal-200"
+                              : log["動作類型"] === "學期歸還"
+                              ? "bg-slate-100 text-slate-700 border-slate-200"
+                              : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                          }`}
+                        >
+                          {log["動作類型"]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-mono font-semibold text-slate-800 whitespace-nowrap">
+                        {log["平板車ID"]}
+                      </TableCell>
+                      <TableCell className="font-medium text-slate-800 whitespace-nowrap">
+                        {log["班級位置"]}
+                      </TableCell>
+                      <TableCell className="min-w-[170px]">
+                        <div className="font-medium text-slate-800">
+                          {log["保管導師"]}
+                        </div>
+                        <div className="font-mono text-[10px] text-teal-700">
+                          {log["驗證信箱"]}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-[11px] text-slate-600 whitespace-nowrap">
+                        {log["鑰匙編號"] ? `${log["鑰匙編號"]} · ` : ""}
+                        {log["鑰匙交付數"] || "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs text-blue-600 hover:bg-blue-50"
+                          onClick={() => setSnapshotLog(log)}
+                        >
+                          {log["設備數量"] || 0} 台明細
+                        </Button>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {log["簽名檔連結"] ? (
+                          <Button variant="outline" size="sm" asChild className="h-7 px-2 text-xs">
+                            <a href={log["簽名檔連結"]} target="_blank" rel="noreferrer">
+                              <ExternalLink className="w-3 h-3 mr-1" />
+                              簽名圖
+                            </a>
+                          </Button>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
           </div>
         </CardContent>
       </Card>
+
+      {/* ── QR Code 產生與下載彈窗 ────────────────────────────────── */}
+      <Dialog open={Boolean(qrCartId)} onOpenChange={(o) => !o && setQrCartId(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-base">
+              平板車 {qrCartId} 簽領 QR Code
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              列印張貼於平板車或鑰匙牌，導師掃描即可使用校內 Google 帳號簽領與歸還。
+            </DialogDescription>
+          </DialogHeader>
+          {qrCartId && (
+            <div className="flex flex-col items-center space-y-4 py-2">
+              <div
+                ref={qrWrapRef}
+                className="p-4 bg-white border border-slate-200 rounded-xl shadow-sm"
+              >
+                <QRCodeCanvas
+                  value={buildSignUrl(qrCartId)}
+                  size={200}
+                  level="M"
+                  includeMargin={false}
+                />
+              </div>
+
+              <div className="w-full text-[11px] font-mono text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-2 break-all">
+                {buildSignUrl(qrCartId)}
+              </div>
+
+              <div className="flex w-full gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="flex-1 text-xs"
+                  onClick={() => handleCopyUrl(qrCartId)}
+                >
+                  {copied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+                      已複製
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 mr-1" />
+                      複製連結
+                    </>
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="flex-1 text-xs bg-teal-600 hover:bg-teal-700 text-white"
+                  onClick={() => handleDownloadQr(qrCartId)}
+                >
+                  <Download className="w-3.5 h-3.5 mr-1" />
+                  下載貼紙圖
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* ── 簽領快照明細彈窗 ──────────────────────────────────────── */}
+      <Dialog open={Boolean(snapshotLog)} onOpenChange={(o) => !o && setSnapshotLog(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-sm">
+              {snapshotLog?.["紀錄ID"]} · 設備與點交快照
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              {snapshotLog?.["簽領時間"]} · {snapshotLog?.["平板車ID"]} ·{" "}
+              {snapshotLog?.["班級位置"]} ({snapshotLog?.["保管導師"]})
+            </DialogDescription>
+          </DialogHeader>
+          {snapshotLog && (
+            <div className="space-y-3 text-xs">
+              <div>
+                <div className="text-slate-500 mb-1">配件點交確認</div>
+                <div className="bg-slate-50 border border-slate-100 rounded-md p-2.5 text-slate-700">
+                  {snapshotLog["配件檢查"] || "無記錄"}
+                </div>
+              </div>
+              {snapshotLog["備註"] && (
+                <div>
+                  <div className="text-slate-500 mb-1">備註</div>
+                  <div className="bg-amber-50 border border-amber-100 rounded-md p-2.5 text-amber-900">
+                    {snapshotLog["備註"]}
+                  </div>
+                </div>
+              )}
+              <div>
+                <div className="text-slate-500 mb-1">
+                  當時車內設備ID（共 {snapshotLog["設備數量"] || 0} 台）
+                </div>
+                <div className="bg-slate-50 border border-slate-100 rounded-md p-2.5 max-h-48 overflow-y-auto flex flex-wrap gap-1.5">
+                  {String(snapshotLog["設備ID快照"] || "")
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+                    .map((id) => (
+                      <Badge key={id} variant="secondary" className="font-mono text-[10px]">
+                        {id}
+                      </Badge>
+                    ))}
+                  {!snapshotLog["設備ID快照"] && (
+                    <span className="text-slate-400">無快照紀錄</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

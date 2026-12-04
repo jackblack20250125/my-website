@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
-import { API_URL, TABLET_SHEET, CART_SHEET } from "./config";
-import { tabletColumns, cartColumns, MENU_ITEMS } from "./types";
+import { API_URL, TABLET_SHEET, CART_SHEET, LOG_SHEET } from "./config";
+import { tabletColumns, cartColumns, MENU_ITEMS, type SignLogRecord } from "./types";
 import DashboardView from "./components/DashboardView";
 import DataTable from "./components/DataTable";
 import ClassroomView from "./components/ClassroomView";
+import CartSignView from "./components/CartSignView";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import {
@@ -22,9 +23,18 @@ import {
 } from "lucide-react";
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const initialQuery = new URLSearchParams(window.location.search);
+  const initialIsSignMode = initialQuery.get("mode") === "sign";
+  const initialCartParam = initialQuery.get("cart") || "";
+
+  const [activeTab, setActiveTab] = useState(initialIsSignMode ? "classrooms" : "dashboard");
+  const [signingCartId, setSigningCartId] = useState<string | null>(
+    initialIsSignMode ? initialCartParam : null
+  );
+  const [isStandaloneSign, setIsStandaloneSign] = useState(initialIsSignMode);
   const [tabletData, setTabletData] = useState<any[]>([]);
   const [cartData, setCartData] = useState<any[]>([]);
+  const [logData, setLogData] = useState<SignLogRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string>("");
@@ -46,9 +56,10 @@ export default function App() {
         return json.data || [];
       };
 
-      const [tablets, carts] = await Promise.all([
+      const [tablets, carts, logs] = await Promise.all([
         fetchSheet(TABLET_SHEET),
         fetchSheet(CART_SHEET),
+        fetchSheet(LOG_SHEET).catch(() => []),
       ]);
 
       // 排除無設備ID或空白的列，並賦予唯一識別碼避免 React Key 碰撞
@@ -64,9 +75,16 @@ export default function App() {
           ...r,
           _rowId: `cart_${r["平板車ID編號"]}_${idx}`,
         }));
+      const cleanLogs: SignLogRecord[] = logs
+        .filter((r: any) => String(r["紀錄ID"] || "").trim() !== "")
+        .map((r: any, idx: number) => ({
+          ...r,
+          _rowId: `log_${r["紀錄ID"]}_${idx}`,
+        }));
 
       setTabletData(cleanTablets);
       setCartData(cleanCarts);
+      setLogData(cleanLogs);
       const now = new Date();
       setLastUpdated(
         `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}/${String(
@@ -152,6 +170,7 @@ export default function App() {
               key={item.id}
               onClick={() => {
                 setActiveTab(item.id);
+                setSigningCartId(null);
                 onItemClick?.();
               }}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-md text-xs font-medium transition-all group ${
@@ -232,6 +251,32 @@ export default function App() {
       </div>
     </div>
   );
+
+  const exitSignMode = () => {
+    setSigningCartId(null);
+    if (isStandaloneSign) {
+      setIsStandaloneSign(false);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+    setActiveTab("classrooms");
+  };
+
+  // 若為掃 QR Code 進入的獨立簽領模式，直接顯示乾淨的手機友善簽領畫面
+  if (isStandaloneSign && signingCartId !== null) {
+    return (
+      <div className="min-h-[100dvh] bg-slate-100 px-3 py-4 sm:p-6">
+        <CartSignView
+          initialCartId={signingCartId}
+          cartData={cartData}
+          tabletData={tabletData}
+          loading={loading}
+          isStandalone={true}
+          onBack={exitSignMode}
+          onSigned={fetchData}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-[100dvh] w-full bg-slate-100 font-sans text-slate-800 overflow-hidden">
@@ -373,7 +418,26 @@ export default function App() {
             />
           )}
 
-          {activeTab === "classrooms" && <ClassroomView />}
+          {activeTab === "classrooms" &&
+            (signingCartId !== null ? (
+              <CartSignView
+                initialCartId={signingCartId}
+                cartData={cartData}
+                tabletData={tabletData}
+                loading={loading}
+                isStandalone={false}
+                onBack={exitSignMode}
+                onSigned={fetchData}
+              />
+            ) : (
+              <ClassroomView
+                cartData={cartData}
+                tabletData={tabletData}
+                logData={logData}
+                loading={loading}
+                onStartSign={(cartId) => setSigningCartId(cartId)}
+              />
+            ))}
         </div>
       </main>
     </div>
