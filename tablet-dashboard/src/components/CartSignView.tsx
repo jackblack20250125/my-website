@@ -95,7 +95,7 @@ interface CartSignViewProps {
 const CHECKLIST_OPTIONS = [
   "車體門鎖與輪子正常",
   "電源線與充電線完整",
-  "車內載具數量與序號核對無誤",
+  "車內載具數量與配件核對無誤",
 ];
 
 const KEY_COUNT_OPTIONS = ["未領", "1把", "2把"] as const;
@@ -400,62 +400,62 @@ export default function CartSignView({
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <div>
-                <CardTitle className="text-base font-bold text-emerald-950">
+                <CardTitle className="text-lg sm:text-xl font-bold text-emerald-950">
                   電子簽領完成
                 </CardTitle>
-                <p className="text-xs text-emerald-700 mt-0.5">
+                <p className="text-sm text-emerald-700 mt-0.5">
                   紀錄已寫入雲端試算表，並同步更新平板車狀態
                 </p>
               </div>
             </div>
           </CardHeader>
-          <CardContent className="p-5 space-y-3 text-xs">
-            <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-100">
+          <CardContent className="p-5 space-y-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 ios-glass-subtle p-4 rounded-xl">
               <div>
-                <div className="text-slate-400">紀錄編號</div>
-                <div className="font-mono font-semibold text-slate-800 mt-0.5">
+                <div className="text-xs text-slate-500">紀錄編號</div>
+                <div className="font-mono font-semibold text-slate-900 mt-0.5">
                   {receipt.recordId}
                 </div>
               </div>
               <div>
-                <div className="text-slate-400">簽領時間</div>
-                <div className="font-mono text-slate-800 mt-0.5">
+                <div className="text-xs text-slate-500">簽領時間</div>
+                <div className="font-mono text-slate-900 mt-0.5">
                   {receipt.timestamp}
                 </div>
               </div>
               <div>
-                <div className="text-slate-400">動作 / 平板車</div>
-                <div className="font-semibold text-slate-800 mt-0.5">
+                <div className="text-xs text-slate-500">動作 / 平板車</div>
+                <div className="font-semibold text-slate-900 mt-0.5">
                   {receipt.actionType} · {receipt.cartId}
                 </div>
               </div>
               <div>
-                <div className="text-slate-400">班級 / 保管導師</div>
-                <div className="font-semibold text-slate-800 mt-0.5">
+                <div className="text-xs text-slate-500">班級 / 保管導師</div>
+                <div className="font-semibold text-slate-900 mt-0.5">
                   {receipt.classroom} · {receipt.teacherName}
                 </div>
               </div>
-              <div className="col-span-2">
-                <div className="text-slate-400">Google 驗證信箱</div>
-                <div className="font-mono text-teal-700 mt-0.5">
+              <div className="sm:col-span-2">
+                <div className="text-xs text-slate-500">Google 驗證信箱</div>
+                <div className="font-mono text-teal-700 mt-0.5 break-all">
                   {receipt.verifiedEmail}
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 pt-2">
+            <div className="flex flex-wrap gap-2.5 pt-2">
               {receipt.sigUrl && (
-                <Button variant="outline" size="sm" asChild className="text-xs">
+                <Button variant="outline" size="default" asChild className="text-sm h-10 rounded-xl">
                   <a href={receipt.sigUrl} target="_blank" rel="noreferrer">
-                    <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
+                    <ExternalLink className="w-4 h-4 mr-1.5" />
                     檢視簽名存檔
                   </a>
                 </Button>
               )}
               <Button
                 variant="outline"
-                size="sm"
-                className="text-xs"
+                size="default"
+                className="text-sm h-10 rounded-xl"
                 onClick={() => {
                   setReceipt(null);
                   setNote("");
@@ -466,8 +466,8 @@ export default function CartSignView({
               </Button>
               {onBack && (
                 <Button
-                  size="sm"
-                  className="text-xs bg-teal-600 hover:bg-teal-700 text-white ml-auto"
+                  size="default"
+                  className="text-sm h-10 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-600 hover:to-cyan-700 text-white ml-auto shadow-md shadow-teal-500/20"
                   onClick={onBack}
                 >
                   {isStandalone ? "進入管理後台" : "返回教室駐點"}
@@ -481,64 +481,66 @@ export default function CartSignView({
   }
 
   return (
-    <div className="max-w-xl mx-auto w-full pb-10 space-y-4">
+    <div className="max-w-xl mx-auto w-full pb-12 space-y-4">
       {/* 頂部導覽列 */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5">
           {onBack && (
             <Button
               variant="outline"
               size="sm"
-              className="h-8 text-xs"
+              className="h-9 px-3 text-sm rounded-xl bg-white/70 border-white/80"
               onClick={onBack}
             >
-              <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+              <ArrowLeft className="w-4 h-4 mr-1" />
               {isStandalone ? "回系統總覽" : "返回"}
             </Button>
           )}
           <div>
-            <h1 className="text-base font-bold text-slate-800">
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900">
               班級平板車與鑰匙電子簽領
             </h1>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs sm:text-sm text-slate-600">
               高雄市路竹高中 · 校內帳號驗證簽核
             </p>
           </div>
         </div>
-        <Badge className="bg-teal-50 text-teal-700 border-teal-200 font-normal text-[11px]">
-          <ShieldCheck className="w-3 h-3 mr-1" /> 身分驗證保護
+        <Badge className="bg-teal-500/15 text-teal-800 border-teal-300/60 font-medium text-xs sm:text-sm px-2.5 py-1 rounded-full">
+          <ShieldCheck className="w-3.5 h-3.5 mr-1" /> 身分驗證保護
         </Badge>
       </div>
 
       {/* 1. 平板車選擇與設備點交清單 */}
       <Card>
-        <CardHeader className="py-3 px-4 border-b border-white/60 flex flex-row items-center justify-between">
-          <CardTitle className="text-sm font-bold text-slate-800 flex items-center gap-2">
-            <Bus className="w-4 h-4 text-teal-600" />
+        <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-white/60 flex flex-row items-center justify-between gap-2">
+          <CardTitle className="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+            <Bus className="w-5 h-5 text-teal-600 shrink-0" />
             1. 確認平板車與車內載具
           </CardTitle>
           {currentCart && (
             <Badge
               variant="outline"
-              className={`text-[11px] ${
+              className={`text-xs sm:text-sm px-2.5 py-0.5 rounded-full shrink-0 ${
                 String(currentCart["狀態"] || "").includes("班級駐點")
-                  ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                  : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  ? "bg-indigo-500/15 text-indigo-800 border-indigo-300/60"
+                  : "bg-emerald-500/15 text-emerald-800 border-emerald-300/60"
               }`}
             >
-              目前狀態：{currentCart["狀態"] || "未填寫"}
+              {currentCart["狀態"] || "未填寫"}
             </Badge>
           )}
         </CardHeader>
-        <CardContent className="p-4 space-y-3">
-          <div className="space-y-1.5">
-            <Label className="text-xs text-slate-600">選擇平板車編號</Label>
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="space-y-2">
+            <Label className="text-sm sm:text-base font-semibold text-slate-700">
+              選擇平板車編號
+            </Label>
             <Select
               value={selectedCartId}
               onValueChange={setSelectedCartId}
               disabled={loading || cartData.length === 0}
             >
-              <SelectTrigger className="h-9 text-xs bg-slate-50">
+              <SelectTrigger className="h-11 text-sm sm:text-base bg-white/70 border-white/80 rounded-xl">
                 <SelectValue placeholder={loading ? "載入平板車資料中..." : "請選擇平板車"} />
               </SelectTrigger>
               <SelectContent>
@@ -546,7 +548,7 @@ export default function CartSignView({
                   const id = String(c["平板車ID編號"] || "");
                   const keyNo = formatKeyId(c["鑰匙編號"]);
                   return (
-                    <SelectItem key={c._rowId || id} value={id} className="text-xs">
+                    <SelectItem key={c._rowId || id} value={id} className="text-sm sm:text-base py-2.5">
                       {id}（鑰匙：{keyNo || "無"}｜目前：{c["所在位置"] || "未填"}）
                     </SelectItem>
                   );
@@ -556,32 +558,32 @@ export default function CartSignView({
           </div>
 
           {currentCart && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 ios-glass-subtle rounded-xl p-3 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 ios-glass-subtle rounded-xl p-3.5 text-sm">
               <div>
-                <div className="text-[11px] text-slate-400 flex items-center gap-1">
-                  <KeyRound className="w-3 h-3" /> 鑰匙編號
+                <div className="text-xs text-slate-500 flex items-center gap-1">
+                  <KeyRound className="w-3.5 h-3.5" /> 鑰匙編號
                 </div>
-                <div className="font-mono font-bold text-slate-800 mt-0.5">
+                <div className="font-mono font-bold text-base text-slate-900 mt-0.5">
                   {formatKeyId(currentCart["鑰匙編號"]) || "—"}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-400 flex items-center gap-1">
-                  <Tablet className="w-3 h-3" /> 綁定台數
+                <div className="text-xs text-slate-500 flex items-center gap-1">
+                  <Tablet className="w-3.5 h-3.5" /> 綁定台數
                 </div>
-                <div className="font-bold text-teal-700 mt-0.5">
+                <div className="font-bold text-base text-teal-700 mt-0.5">
                   {cartTablets.length} 台
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">目前位置</div>
-                <div className="font-medium text-slate-800 mt-0.5 truncate">
+                <div className="text-xs text-slate-500">目前位置</div>
+                <div className="font-semibold text-slate-900 mt-0.5 truncate">
                   {currentCart["所在位置"] || "—"}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">目前保管人</div>
-                <div className="font-medium text-slate-800 mt-0.5 truncate">
+                <div className="text-xs text-slate-500">目前保管人</div>
+                <div className="font-semibold text-slate-900 mt-0.5 truncate">
                   {currentCart["管理者"] || "—"}
                 </div>
               </div>
@@ -594,36 +596,36 @@ export default function CartSignView({
               <button
                 type="button"
                 onClick={() => setShowTablets((v) => !v)}
-                className="w-full px-3 py-2 flex items-center justify-between text-xs text-slate-700 hover:bg-slate-50 rounded-lg"
+                className="w-full px-3.5 py-3 flex items-center justify-between text-sm sm:text-base text-slate-800 hover:bg-white/50 rounded-xl transition-colors"
               >
-                <span className="font-medium">
+                <span className="font-semibold text-left">
                   車內設備明細：{cartTablets.length} 台
                   {tabletModelSummary.length > 0 &&
                     `（${tabletModelSummary.map(([m, n]) => `${m} ×${n}`).join("、")}）`}
                 </span>
                 {showTablets ? (
-                  <ChevronUp className="w-4 h-4 text-slate-400" />
+                  <ChevronUp className="w-5 h-5 text-slate-500 shrink-0" />
                 ) : (
-                  <ChevronDown className="w-4 h-4 text-slate-400" />
+                  <ChevronDown className="w-5 h-5 text-slate-500 shrink-0" />
                 )}
               </button>
               {showTablets && (
-                <div className="px-3 pb-3 pt-2 border-t border-slate-100 space-y-2">
+                <div className="px-3.5 pb-3.5 pt-2.5 border-t border-white/60 space-y-2.5">
                   {cartTablets.length === 0 ? (
-                    <p className="text-[11px] text-slate-400 py-1">
+                    <p className="text-sm text-slate-500 py-1">
                       此車目前無綁定載具資料
                     </p>
                   ) : (
                     <>
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>點擊任一設備可標記「缺機 / 損壞」，送出時自動附於備註</span>
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-xs sm:text-sm text-slate-600">
+                        <span>點擊設備可標記「缺機 / 損壞」，送出時自動附於備註</span>
                         {flaggedIds.length > 0 && (
-                          <span className="font-semibold text-rose-600">
+                          <span className="font-bold text-rose-600">
                             已標記 {flaggedIds.length} 台異常
                           </span>
                         )}
                       </div>
-                      <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-md">
+                      <div className="max-h-56 overflow-y-auto divide-y divide-slate-200/70 border border-white/75 rounded-xl bg-white/40">
                         {cartTablets.map((t) => {
                           const id = String(t["設備ID"] || "").trim();
                           const isFlagged = flaggedIds.includes(id);
@@ -638,23 +640,23 @@ export default function CartSignView({
                                     : [...prev, id]
                                 )
                               }
-                              className={`w-full px-2.5 py-1.5 flex items-center justify-between text-left text-[11px] transition-colors ${
+                              className={`w-full px-3 py-2.5 flex items-center justify-between text-left text-sm transition-colors ${
                                 isFlagged
-                                  ? "bg-rose-50 text-rose-900"
-                                  : "hover:bg-slate-50 text-slate-700"
+                                  ? "bg-rose-50/90 text-rose-900"
+                                  : "hover:bg-white/60 text-slate-800"
                               }`}
                             >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="font-mono font-semibold">{id}</span>
-                                <span className="text-slate-500 truncate">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="font-mono font-bold">{id}</span>
+                                <span className="text-slate-600 truncate">
                                   {t["型號"] || t["設備類型"] || ""}
                                 </span>
                               </div>
                               <span
-                                className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] ${
+                                className={`shrink-0 px-2 py-0.5 rounded-md text-xs ${
                                   isFlagged
                                     ? "bg-rose-600 text-white font-semibold"
-                                    : "bg-slate-100 text-slate-600"
+                                    : "bg-slate-900/5 text-slate-700"
                                 }`}
                               >
                                 {isFlagged ? "標記異常" : String(t["設備狀態"] || "正常")}
@@ -674,25 +676,25 @@ export default function CartSignView({
 
       {/* 2. Google 學校帳號驗證 */}
       <Card>
-        <CardHeader className="py-3 px-4 border-b border-white/60">
-          <CardTitle className="text-sm font-bold text-slate-800 flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-teal-600" />
+        <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-white/60">
+          <CardTitle className="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+            <UserCheck className="w-5 h-5 text-teal-600 shrink-0" />
             2. 學校 Google 帳號驗證
           </CardTitle>
         </CardHeader>
-        <CardContent className="p-4">
+        <CardContent className="p-4 sm:p-5">
           {verifiedUser ? (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50/70 border border-emerald-200 rounded-lg p-3">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-500/10 border border-emerald-300/70 rounded-xl p-3.5">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-sm sm:text-base font-bold text-emerald-900">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   已通過校內身分驗證
                 </div>
-                <div className="text-xs font-mono text-emerald-800">
+                <div className="text-sm font-mono text-emerald-800 break-all">
                   {verifiedUser.email}
                 </div>
                 {!verifiedUser.registered && (
-                  <div className="text-[11px] text-amber-700">
+                  <div className="text-xs sm:text-sm text-amber-800 font-medium">
                     ※ 名單尚無此信箱預設班級，請於下方手動確認班級與姓名
                   </div>
                 )}
@@ -701,33 +703,33 @@ export default function CartSignView({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 text-xs bg-white shrink-0"
+                className="h-9 px-3 text-sm bg-white/80 rounded-xl shrink-0"
                 onClick={() => {
                   setVerifiedUser(null);
                   setAuthError(null);
                 }}
               >
-                <LogOut className="w-3.5 h-3.5 mr-1" /> 切換帳號
+                <LogOut className="w-4 h-4 mr-1.5" /> 切換帳號
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center py-3 space-y-2.5 text-center">
-              <p className="text-xs text-slate-600">
-                請使用 <span className="font-mono font-semibold text-teal-700">@{ALLOWED_DOMAIN}</span> 帳號登入，系統將自動帶出導師資料並作為簽領憑證
+            <div className="flex flex-col items-center justify-center py-3 space-y-3 text-center">
+              <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
+                請使用 <span className="font-mono font-bold text-teal-700">@{ALLOWED_DOMAIN}</span> 帳號登入，系統將自動帶出導師資料並作為簽領憑證
               </p>
-              <div ref={gsiBtnRef} className="min-h-[40px] flex items-center justify-center" />
+              <div ref={gsiBtnRef} className="min-h-[44px] flex items-center justify-center" />
               {!gsiReady && !verifying && (
-                <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> 載入 Google 登入元件中...
+                <div className="text-sm text-slate-500 flex items-center gap-1.5">
+                  <Loader2 className="w-4 h-4 animate-spin" /> 載入 Google 登入元件中...
                 </div>
               )}
               {verifying && (
-                <div className="text-xs text-teal-700 flex items-center gap-1.5">
+                <div className="text-sm text-teal-700 font-medium flex items-center gap-1.5">
                   <Loader2 className="w-4 h-4 animate-spin" /> 驗證校內帳號並讀取導師資料中...
                 </div>
               )}
               {authError && (
-                <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-md flex items-center gap-1.5">
+                <div className="text-sm text-rose-700 bg-rose-50/90 border border-rose-200 px-3.5 py-2.5 rounded-xl flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>{authError}</span>
                 </div>
@@ -741,25 +743,27 @@ export default function CartSignView({
       {verifiedUser && (
         <form onSubmit={handleSubmit}>
           <Card>
-            <CardHeader className="py-3 px-4 border-b border-white/60">
-              <CardTitle className="text-sm font-bold text-slate-800">
+            <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-white/60">
+              <CardTitle className="text-base sm:text-lg font-bold text-slate-800">
                 3. 點交確認與手寫簽名
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-4 space-y-4">
+            <CardContent className="p-4 sm:p-5 space-y-5">
               {/* 動作類型 */}
-              <div className="space-y-1.5">
-                <Label className="text-xs text-slate-600">簽領動作類型</Label>
-                <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-2">
+                <Label className="text-sm sm:text-base font-semibold text-slate-700">
+                  簽領動作類型
+                </Label>
+                <div className="grid grid-cols-3 gap-2.5">
                   {(["領取駐點", "學期歸還", "異動交接"] as const).map((t) => (
                     <button
                       key={t}
                       type="button"
                       onClick={() => setActionType(t)}
-                      className={`py-2 px-2 rounded-lg text-xs font-semibold border transition-all ${
+                      className={`py-3 px-2 rounded-xl text-sm sm:text-base font-bold border transition-all ${
                         actionType === t
-                          ? "bg-teal-600 text-white border-teal-600 shadow-sm"
-                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                          ? "bg-gradient-to-r from-teal-500 to-cyan-600 text-white border-teal-500 shadow-md shadow-teal-500/20"
+                          : "ios-glass-subtle text-slate-700 hover:bg-white/80"
                       }`}
                     >
                       {t}
@@ -769,28 +773,28 @@ export default function CartSignView({
               </div>
 
               {/* 班級、導師姓名 */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="classroom" className="text-xs text-slate-600">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-2">
+                  <Label htmlFor="classroom" className="text-sm sm:text-base font-semibold text-slate-700">
                     {actionType === "學期歸還" ? "歸還班級" : "放置班級 / 教室"}
                   </Label>
                   <Input
                     id="classroom"
                     placeholder="例：301班 / 高一2班"
-                    className="h-9 text-xs"
+                    className="h-11 text-base bg-white/70 border-white/80 rounded-xl"
                     value={classroom}
                     onChange={(e) => setClassroom(e.target.value)}
                     required
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="teacherName" className="text-xs text-slate-600">
+                <div className="space-y-2">
+                  <Label htmlFor="teacherName" className="text-sm sm:text-base font-semibold text-slate-700">
                     保管導師姓名
                   </Label>
                   <Input
                     id="teacherName"
                     placeholder="導師姓名"
-                    className="h-9 text-xs"
+                    className="h-11 text-base bg-white/70 border-white/80 rounded-xl"
                     value={teacherName}
                     onChange={(e) => setTeacherName(e.target.value)}
                     required
@@ -799,23 +803,23 @@ export default function CartSignView({
               </div>
 
               {/* 鑰匙點交狀況（預設 2把 + 紅字提醒） */}
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-1">
-                  <Label className="text-xs font-semibold text-rose-600 flex items-center gap-1">
-                    <KeyRound className="w-3.5 h-3.5" />
+                  <Label className="text-sm sm:text-base font-bold text-rose-600 flex items-center gap-1.5">
+                    <KeyRound className="w-4 h-4" />
                     鑰匙點交狀況（預設：2把）
                   </Label>
-                  <span className="text-[11px] font-semibold text-rose-600">
+                  <span className="text-xs sm:text-sm font-semibold text-rose-600">
                     ※ 請依實際交付數量點選確認
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2.5">
                   {KEY_COUNT_OPTIONS.map((opt) => (
                     <button
                       key={opt}
                       type="button"
                       onClick={() => setKeyCount(opt)}
-                      className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-all ${
+                      className={`py-3 px-2 rounded-xl text-sm sm:text-base font-bold border transition-all ${
                         keyCount === opt
                           ? "bg-gradient-to-r from-rose-500 to-rose-600 text-white border-rose-500 shadow-md shadow-rose-500/20"
                           : "ios-glass-subtle text-slate-700 hover:bg-white/80"
@@ -825,21 +829,24 @@ export default function CartSignView({
                     </button>
                   ))}
                 </div>
-                <p className="text-[11px] font-medium text-rose-600">
+                <p className="text-xs sm:text-sm font-semibold text-rose-600">
                   注意：系統預設交付【2把】鑰匙，若未領取或只領 1 把請務必切換。
                 </p>
               </div>
 
               {/* 點交檢核 */}
               <div className="space-y-2">
-                <Label className="text-xs text-slate-600">設備與配件點交確認</Label>
-                <div className="space-y-2 bg-slate-50 p-3 rounded-lg border border-slate-100">
+                <Label className="text-sm sm:text-base font-semibold text-slate-700">
+                  設備與配件點交確認
+                </Label>
+                <div className="space-y-3 ios-glass-subtle p-4 rounded-xl">
                   {CHECKLIST_OPTIONS.map((item) => (
                     <label
                       key={item}
-                      className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer select-none"
+                      className="flex items-center gap-3 text-sm sm:text-base font-medium text-slate-800 cursor-pointer select-none"
                     >
                       <Checkbox
+                        className="h-5 w-5"
                         checked={checkedItems.includes(item)}
                         onCheckedChange={() => handleToggleChecklist(item)}
                       />
@@ -850,41 +857,43 @@ export default function CartSignView({
               </div>
 
               {/* 備註 */}
-              <div className="space-y-1.5">
-                <Label htmlFor="sign-note" className="text-xs text-slate-600">
+              <div className="space-y-2">
+                <Label htmlFor="sign-note" className="text-sm sm:text-base font-semibold text-slate-700">
                   備註（若設備數量有異動或損壞請說明）
                 </Label>
                 <Textarea
                   id="sign-note"
                   rows={2}
                   placeholder="無異常可留空"
-                  className="text-xs resize-none"
+                  className="text-base resize-none bg-white/70 border-white/80 rounded-xl p-3"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                 />
               </div>
 
               {/* 手寫簽名板 */}
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs text-slate-600">導師手寫簽名</Label>
+                  <Label className="text-sm sm:text-base font-semibold text-slate-700">
+                    導師手寫簽名
+                  </Label>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-7 px-2 text-xs text-slate-500 hover:text-slate-800"
+                    className="h-8 px-2.5 text-sm text-slate-600 hover:text-slate-900"
                     onClick={handleClearSignature}
                   >
-                    <Eraser className="w-3.5 h-3.5 mr-1" /> 清除重簽
+                    <Eraser className="w-4 h-4 mr-1" /> 清除重簽
                   </Button>
                 </div>
-                <div className="relative border-2 border-dashed border-slate-300 rounded-xl bg-slate-50/70 overflow-hidden touch-none">
+                <div className="relative border-2 border-dashed border-slate-300/90 rounded-2xl bg-white/75 overflow-hidden touch-none">
                   <canvas
                     ref={canvasRef}
-                    className="block w-full h-44 cursor-crosshair"
+                    className="block w-full h-52 cursor-crosshair"
                   />
                   {!hasSignedStroke && (
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400">
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm sm:text-base text-slate-400">
                       請在此區域手寫簽名
                     </div>
                   )}
@@ -892,7 +901,7 @@ export default function CartSignView({
               </div>
 
               {submitError && (
-                <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-md flex items-center gap-1.5">
+                <div className="text-sm text-rose-700 bg-rose-50/90 border border-rose-200 px-3.5 py-2.5 rounded-xl flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>{submitError}</span>
                 </div>
@@ -901,16 +910,16 @@ export default function CartSignView({
               <Button
                 type="submit"
                 disabled={submitting}
-                className="w-full h-10 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold"
+                className="w-full h-12 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-600 hover:to-cyan-700 text-white text-base font-bold shadow-lg shadow-teal-500/25"
               >
                 {submitting ? (
                   <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
                     正在寫入雲端與儲存簽名...
                   </>
                 ) : (
                   <>
-                    <Send className="w-4 h-4 mr-2" />
+                    <Send className="w-5 h-5 mr-2" />
                     確認無誤並送出簽領
                   </>
                 )}
