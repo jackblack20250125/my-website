@@ -13,3 +13,26 @@ export function formatKeyId(val: unknown): string {
   if (!s) return "";
   return /^\d+$/.test(s) ? s.padStart(3, "0") : s;
 }
+
+export type FontSizeLevel = "sm" | "md" | "lg";
+
+const FONT_SIZE_STORAGE_KEY = "tablet_dashboard_font_size";
+
+export function getSavedFontSize(): FontSizeLevel {
+  try {
+    const saved = localStorage.getItem(FONT_SIZE_STORAGE_KEY);
+    if (saved === "sm" || saved === "md" || saved === "lg") return saved;
+  } catch {
+    // 忽略無痕模式或儲存限制
+  }
+  return "md";
+}
+
+export function applyFontSize(level: FontSizeLevel) {
+  document.documentElement.dataset.fontSize = level;
+  try {
+    localStorage.setItem(FONT_SIZE_STORAGE_KEY, level);
+  } catch {
+    // 忽略儲存限制
+  }
+}
