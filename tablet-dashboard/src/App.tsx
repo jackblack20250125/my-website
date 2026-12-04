@@ -5,6 +5,8 @@ import DashboardView from "./components/DashboardView";
 import DataTable from "./components/DataTable";
 import ClassroomView from "./components/ClassroomView";
 import CartSignView from "./components/CartSignView";
+import FontSizeSwitcher from "./components/FontSizeSwitcher";
+import { applyFontSize, getSavedFontSize } from "./lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import {
@@ -101,6 +103,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    applyFontSize(getSavedFontSize());
     fetchData();
   }, [fetchData]);
 
@@ -152,7 +155,7 @@ export default function App() {
             <div className="font-bold text-sm tracking-wide text-white leading-tight">
               數位學習平板系統
             </div>
-            <div className="text-[10px] text-cyan-300">高雄市路竹高中</div>
+            <div className="text-xs text-cyan-300">高雄市路竹高中</div>
           </div>
         </div>
         <div
@@ -195,7 +198,7 @@ export default function App() {
               <div className="flex items-center gap-1.5">
                 {item.id === "tablets" && tabletData.length > 0 && (
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded ${
+                    className={`text-xs px-1.5 py-0.2 rounded ${
                       isActive
                         ? "bg-slate-300/80 text-slate-800"
                         : "bg-slate-700 text-slate-300"
@@ -206,7 +209,7 @@ export default function App() {
                 )}
                 {item.id === "carts" && cartData.length > 0 && (
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded ${
+                    className={`text-xs px-1.5 py-0.2 rounded ${
                       isActive
                         ? "bg-slate-300/80 text-slate-800"
                         : "bg-slate-700 text-slate-300"
@@ -217,7 +220,7 @@ export default function App() {
                 )}
                 {item.badge && (
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded ${
+                    className={`text-xs px-1.5 py-0.2 rounded ${
                       isActive
                         ? "bg-amber-200 text-amber-900"
                         : "bg-amber-950/60 text-amber-300"
@@ -241,12 +244,12 @@ export default function App() {
 
       {/* 側欄底部：API 連動資訊 */}
       <div className="p-3 border-t border-[#383d42] bg-[#222528] shrink-0">
-        <div className="text-[11px] text-slate-400 flex items-center justify-between px-1">
+        <div className="text-xs text-slate-400 flex items-center justify-between px-1">
           <div className="flex items-center gap-1.5">
             <Radio className="w-3 h-3 text-emerald-400" />
             <span>GAS API 連動</span>
           </div>
-          <span className="text-[10px] text-slate-500">v2.6</span>
+          <span className="text-xs text-slate-500">v2.6</span>
         </div>
       </div>
     </div>
@@ -265,6 +268,10 @@ export default function App() {
   if (isStandaloneSign && signingCartId !== null) {
     return (
       <div className="min-h-[100dvh] ios-mesh-bg px-3 py-4 sm:p-6">
+        <div className="max-w-xl mx-auto mb-3 flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-600">字級大小設定</span>
+          <FontSizeSwitcher />
+        </div>
         <CartSignView
           initialCartId={signingCartId}
           cartData={cartData}
@@ -341,17 +348,18 @@ export default function App() {
             </div>
           </div>
 
-          {/* 右側：更新時間與重新整理按鈕 */}
+          {/* 右側：字級切換、更新時間與重新整理按鈕 */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <FontSizeSwitcher />
             {lastUpdated && (
-              <span className="text-[11px] text-slate-400 hidden md:inline">
+              <span className="text-xs text-slate-500 hidden lg:inline">
                 更新於：{lastUpdated}
               </span>
             )}
             <Button
               variant="outline"
               size="sm"
-              className="h-8 px-2.5 sm:px-3 text-xs flex items-center gap-1.5 border-slate-300 text-slate-700 hover:bg-slate-50"
+              className="h-8 px-2.5 sm:px-3 text-xs flex items-center gap-1.5 bg-white/65 border-white/80 text-slate-700 hover:bg-white rounded-xl"
               onClick={fetchData}
               disabled={loading}
             >

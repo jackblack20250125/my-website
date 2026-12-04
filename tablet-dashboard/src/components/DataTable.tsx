@@ -235,7 +235,7 @@ export default function DataTable({
 
       <CardContent className="p-0 flex-1 min-h-0 relative overflow-auto">
         {/* 手機/平板滑動提示 */}
-        <div className="lg:hidden px-3 py-1 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500 flex items-center justify-between shrink-0 select-none">
+        <div className="lg:hidden px-3 py-1 bg-slate-50 border-b border-slate-200 text-xs text-slate-500 flex items-center justify-between shrink-0 select-none">
           <span>↔ 左右滑動檢視更多欄位</span>
           <span className="text-slate-400">共 {filteredStats.total} 筆</span>
         </div>
@@ -285,7 +285,7 @@ export default function DataTable({
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  className={`h-6 text-[11px] px-2 flex items-center justify-between font-normal w-full max-w-[130px] transition-colors ${
+                                  className={`h-6 text-xs px-2 flex items-center justify-between font-normal w-full max-w-[130px] transition-colors ${
                                     selected.length > 0
                                       ? "border-blue-500 text-blue-700 bg-blue-50/50 font-medium"
                                       : "border-slate-200 text-slate-600 bg-white hover:border-blue-400"
@@ -307,7 +307,7 @@ export default function DataTable({
                                   <span className="font-semibold text-slate-700">
                                     {c.label} ({selected.length}/{allOptions.length})
                                   </span>
-                                  <div className="flex items-center gap-2 text-[11px]">
+                                  <div className="flex items-center gap-2 text-xs">
                                     {selected.length > 0 && (
                                       <button
                                         type="button"
@@ -427,7 +427,7 @@ export default function DataTable({
                       return (
                         <TableCell key={c.key} className="whitespace-nowrap py-2.5">
                           <Badge
-                            className={`text-[11px] font-normal ${
+                            className={`text-xs font-normal ${
                               isGood
                                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                                 : isInUse

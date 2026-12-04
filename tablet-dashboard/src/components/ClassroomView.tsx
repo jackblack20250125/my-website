@@ -557,7 +557,7 @@ export default function ClassroomView({
                         </div>
 
                         <Badge
-                          className={`text-[11px] shrink-0 font-medium rounded-full px-2.5 py-0.5 ${
+                          className={`text-xs shrink-0 font-medium rounded-full px-2.5 py-0.5 ${
                             isStationed
                               ? "bg-gradient-to-r from-teal-500 to-cyan-600 text-white border-0 shadow-sm"
                               : status.includes("正常")
@@ -570,7 +570,7 @@ export default function ClassroomView({
                       </div>
 
                       {/* ── 次要識別：車號、鑰匙編號、綁定台數 ── */}
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
                         <span className="px-2 py-0.5 rounded-lg bg-slate-900/5 border border-slate-900/10 font-mono font-bold text-slate-800">
                           車號 {cid}
                         </span>
@@ -602,17 +602,17 @@ export default function ClassroomView({
                       </div>
 
                       {latest && (
-                        <div className="text-[11px] text-slate-500 bg-white/60 border border-white/80 rounded-xl px-2.5 py-2 space-y-0.5">
+                        <div className="text-xs text-slate-500 bg-white/60 border border-white/80 rounded-xl px-2.5 py-2 space-y-0.5">
                           <div className="flex items-center justify-between">
                             <span className="font-medium text-slate-700">
                               最近：{latest["動作類型"]}（{latest["保管導師"]}）
                             </span>
-                            <span className="font-mono text-[10px] text-slate-400">
+                            <span className="font-mono text-xs text-slate-400">
                               {String(latest["簽領時間"] || "").slice(0, 16)}
                             </span>
                           </div>
                           {latest["驗證信箱"] && (
-                            <div className="font-mono text-[10px] text-teal-700 flex items-center gap-1 truncate">
+                            <div className="font-mono text-xs text-teal-700 flex items-center gap-1 truncate">
                               <UserCheck className="w-3 h-3 shrink-0" />
                               {latest["驗證信箱"]}
                             </div>
@@ -729,13 +729,13 @@ export default function ClassroomView({
                       key={log._rowId || `${log["紀錄ID"]}_${i}`}
                       className="text-xs hover:bg-slate-50/80"
                     >
-                      <TableCell className="font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                      <TableCell className="font-mono text-xs text-slate-600 whitespace-nowrap">
                         {log["簽領時間"]}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <Badge
                           variant="outline"
-                          className={`text-[11px] ${
+                          className={`text-xs ${
                             log["動作類型"] === "領取駐點"
                               ? "bg-teal-50 text-teal-700 border-teal-200"
                               : log["動作類型"] === "學期歸還"
@@ -756,11 +756,11 @@ export default function ClassroomView({
                         <div className="font-medium text-slate-800">
                           {log["保管導師"]}
                         </div>
-                        <div className="font-mono text-[10px] text-teal-700">
+                        <div className="font-mono text-xs text-teal-700">
                           {log["驗證信箱"]}
                         </div>
                       </TableCell>
-                      <TableCell className="text-[11px] text-slate-600 whitespace-nowrap font-mono">
+                      <TableCell className="text-xs text-slate-600 whitespace-nowrap font-mono">
                         {log["鑰匙編號"] ? `${formatKeyId(log["鑰匙編號"])} · ` : ""}
                         {log["鑰匙交付數"] || "—"}
                       </TableCell>
@@ -844,7 +844,7 @@ export default function ClassroomView({
                 />
               </div>
 
-              <div className="w-full text-[11px] font-mono text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-2 break-all">
+              <div className="w-full text-xs font-mono text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-2 break-all">
                 {buildSignUrl(qrCartId)}
               </div>
 
@@ -944,7 +944,7 @@ export default function ClassroomView({
                                 </span>
                               )}
                             </div>
-                            <span className="text-[11px] text-rose-800 shrink-0">
+                            <span className="text-xs text-rose-800 shrink-0">
                               {current
                                 ? `目前：${current["平板車ID"] ? `${current["平板車ID"]} 車` : "未綁車"} · ${current["設備狀態"] || "狀態未知"}`
                                 : "已從平板資料移除"}
@@ -973,7 +973,7 @@ export default function ClassroomView({
                                   {t["設備編號"] ? ` (${t["設備編號"]})` : ""}
                                 </span>
                               </div>
-                              <span className="text-[11px] text-blue-800 shrink-0">
+                              <span className="text-xs text-blue-800 shrink-0">
                                 {t["設備狀態"] || "正常"}
                               </span>
                             </div>
@@ -992,14 +992,14 @@ export default function ClassroomView({
                         className="w-full px-3 py-2 flex items-center justify-between text-xs font-medium text-emerald-800 hover:bg-slate-100/70 rounded-md"
                       >
                         <span>● 一致無異動設備（{diff.matched.length} 台）</span>
-                        <span className="text-[11px] text-slate-500">
+                        <span className="text-xs text-slate-500">
                           {showMatchedList ? "收合清單" : "展開查看型號"}
                         </span>
                       </button>
                       {showMatchedList && (
                         <div className="px-3 pb-2.5 pt-1 border-t border-slate-200 max-h-44 overflow-y-auto divide-y divide-slate-100">
                           {diff.matched.map(({ id, current }) => (
-                            <div key={id} className="py-1 flex items-center justify-between text-[11px]">
+                            <div key={id} className="py-1 flex items-center justify-between text-xs">
                               <span className="font-mono text-slate-800 font-medium">{id}</span>
                               <span className="text-slate-500">
                                 {current

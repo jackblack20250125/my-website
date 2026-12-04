@@ -96,7 +96,7 @@ export default function DashboardView({
               全校資訊載具營運指標概況
             </CardTitle>
           </div>
-          <Badge variant="outline" className="text-[11px] sm:text-xs bg-slate-50 text-slate-600">
+          <Badge variant="outline" className="text-xs bg-slate-50 text-slate-600">
             即時線上彙整
           </Badge>
         </CardHeader>
@@ -107,7 +107,7 @@ export default function DashboardView({
               <span className="font-medium text-slate-700 flex items-center gap-1.5">
                 <Laptop className="w-3.5 h-3.5 text-blue-600 shrink-0" /> 載具整體妥善率
               </span>
-              <span className="font-semibold text-blue-700 text-[11px] sm:text-xs">{tabletHealthRate}% ({tabletStats.available} / {tabletStats.total} 台)</span>
+              <span className="font-semibold text-blue-700 text-xs">{tabletHealthRate}% ({tabletStats.available} / {tabletStats.total} 台)</span>
             </div>
             <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden flex">
               <div
@@ -134,7 +134,7 @@ export default function DashboardView({
               <span className="font-medium text-slate-700 flex items-center gap-1.5">
                 <Bus className="w-3.5 h-3.5 text-purple-600 shrink-0" /> 平板車妥善率
               </span>
-              <span className="font-semibold text-purple-700 text-[11px] sm:text-xs">{cartHealthRate}% ({cartStats.normal} / {cartStats.total} 輛)</span>
+              <span className="font-semibold text-purple-700 text-xs">{cartHealthRate}% ({cartStats.normal} / {cartStats.total} 輛)</span>
             </div>
             <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden flex">
               <div
@@ -166,7 +166,7 @@ export default function DashboardView({
             ) : (
               <div className="text-xl sm:text-2xl font-bold text-slate-800">{tabletStats.total}</div>
             )}
-            <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 sm:mt-1 truncate">全校登記平板</p>
+            <p className="text-xs text-slate-500 mt-0.5 sm:mt-1 truncate">全校登記平板</p>
           </CardContent>
         </Card>
 
@@ -182,7 +182,7 @@ export default function DashboardView({
             ) : (
               <div className="text-xl sm:text-2xl font-bold text-emerald-600">{tabletStats.available}</div>
             )}
-            <p className="text-[10px] sm:text-[11px] text-emerald-600/80 mt-0.5 sm:mt-1 truncate">正常在校隨時可借</p>
+            <p className="text-xs text-emerald-600/80 mt-0.5 sm:mt-1 truncate">正常在校隨時可借</p>
           </CardContent>
         </Card>
 
@@ -198,7 +198,7 @@ export default function DashboardView({
             ) : (
               <div className="text-xl sm:text-2xl font-bold text-sky-600">{tabletStats.inUse}</div>
             )}
-            <p className="text-[10px] sm:text-[11px] text-sky-600/80 mt-0.5 sm:mt-1 truncate">各班或教師授課使用中</p>
+            <p className="text-xs text-sky-600/80 mt-0.5 sm:mt-1 truncate">各班或教師授課使用中</p>
           </CardContent>
         </Card>
 
@@ -214,7 +214,7 @@ export default function DashboardView({
             ) : (
               <div className="text-xl sm:text-2xl font-bold text-amber-600">{tabletStats.repairing}</div>
             )}
-            <p className="text-[10px] sm:text-[11px] text-amber-600/80 mt-0.5 sm:mt-1 truncate">待報修或維護處理</p>
+            <p className="text-xs text-amber-600/80 mt-0.5 sm:mt-1 truncate">待報修或維護處理</p>
           </CardContent>
         </Card>
 
@@ -230,7 +230,7 @@ export default function DashboardView({
             ) : (
               <div className="text-xl sm:text-2xl font-bold text-purple-700">{cartStats.total}</div>
             )}
-            <p className="text-[10px] sm:text-[11px] text-purple-600/80 mt-0.5 sm:mt-1 truncate">移動充電收納車</p>
+            <p className="text-xs text-purple-600/80 mt-0.5 sm:mt-1 truncate">移動充電收納車</p>
           </CardContent>
         </Card>
 
@@ -246,7 +246,7 @@ export default function DashboardView({
             ) : (
               <div className="text-xl sm:text-2xl font-bold text-teal-600">{cartStats.normal}</div>
             )}
-            <p className="text-[10px] sm:text-[11px] text-teal-600/80 mt-0.5 sm:mt-1 truncate">充電與配線正常運作</p>
+            <p className="text-xs text-teal-600/80 mt-0.5 sm:mt-1 truncate">充電與配線正常運作</p>
           </CardContent>
         </Card>
       </div>
@@ -289,15 +289,15 @@ export default function DashboardView({
                       <div className="font-semibold text-xs text-slate-800">
                         {cart["平板車ID編號"] || `車輛 #${idx + 1}`}
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
+                      <div className="text-xs text-slate-500 mt-0.5">
                         {cart["所在位置"] ? `${cart["所在位置"]}${cart["位置編號"] ? ` (${cart["位置編號"]})` : ""}` : "未指定位置"}
                       </div>
                     </div>
                     <div className="text-right">
-                      <Badge variant="outline" className="text-[11px] font-normal border-purple-200 text-purple-700 bg-purple-50">
+                      <Badge variant="outline" className="text-xs font-normal border-purple-200 text-purple-700 bg-purple-50">
                         載具：{cart["載具數量"] || "0"} / {cart["設備容量"] || "-"}
                       </Badge>
-                      <div className="text-[10px] text-emerald-600 mt-0.5">
+                      <div className="text-xs text-emerald-600 mt-0.5">
                         {cart["狀態"] || "正常"}
                       </div>
                     </div>
