@@ -940,8 +940,9 @@ export default function ClassroomView({
                           <div key={id} className="px-3 py-2 flex items-center justify-between gap-2">
                             <div>
                               <span className="font-mono font-bold text-rose-900">
-                                {current?.["平板位置編號"] ? `#${current["平板位置編號"]} · ` : ""}
-                                {id}
+                                {current?.["平板位置編號"]
+                                  ? `#${current["平板位置編號"]}`
+                                  : id}
                               </span>
                               {current && (
                                 <span className="text-slate-600 ml-2">
@@ -974,8 +975,7 @@ export default function ClassroomView({
                             <div key={id} className="px-3 py-2 flex items-center justify-between gap-2">
                               <div>
                                 <span className="font-mono font-bold text-blue-900">
-                                  {t["平板位置編號"] ? `#${t["平板位置編號"]} · ` : ""}
-                                  {id}
+                                  {t["平板位置編號"] ? `#${t["平板位置編號"]}` : id}
                                 </span>
                                 <span className="text-slate-600 ml-2">
                                   {t["型號"] || t["設備類型"] || ""}
@@ -1010,8 +1010,9 @@ export default function ClassroomView({
                           {diff.matched.map(({ id, current }) => (
                             <div key={id} className="py-1 flex items-center justify-between text-xs">
                               <span className="font-mono text-slate-800 font-medium">
-                                {current?.["平板位置編號"] ? `#${current["平板位置編號"]} · ` : ""}
-                                {id}
+                                {current?.["平板位置編號"]
+                                  ? `#${current["平板位置編號"]}`
+                                  : id}
                               </span>
                               <span className="text-slate-500">
                                 {current
