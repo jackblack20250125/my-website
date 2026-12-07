@@ -101,6 +101,31 @@ const CHECKLIST_OPTIONS = [
 
 const KEY_COUNT_OPTIONS = ["未領", "1把", "2把"] as const;
 
+const DEVICE_MARK_STATES = ["正常", "外借", "缺機", "損壞"] as const;
+type DeviceMarkState = (typeof DEVICE_MARK_STATES)[number];
+
+const DEVICE_MARK_STYLE: Record<
+  DeviceMarkState,
+  { row: string; badge: string }
+> = {
+  正常: {
+    row: "hover:bg-white/60 text-slate-800",
+    badge: "bg-emerald-500/15 text-emerald-800 border border-emerald-300/60",
+  },
+  外借: {
+    row: "bg-blue-50/90 text-blue-950",
+    badge: "bg-blue-600 text-white font-semibold",
+  },
+  缺機: {
+    row: "bg-amber-50/95 text-amber-950",
+    badge: "bg-amber-500 text-white font-semibold",
+  },
+  損壞: {
+    row: "bg-rose-50/95 text-rose-950",
+    badge: "bg-rose-600 text-white font-semibold",
+  },
+};
+
 export default function CartSignView({
   initialCartId = "",
   cartData,
@@ -112,7 +137,7 @@ export default function CartSignView({
 }: CartSignViewProps) {
   const [selectedCartId, setSelectedCartId] = useState(initialCartId);
   const [showTablets, setShowTablets] = useState(false);
-  const [flaggedIds, setFlaggedIds] = useState<string[]>([]);
+  const [deviceMarks, setDeviceMarks] = useState<Record<string, DeviceMarkState>>({});
 
   // Google 登入與導師驗證
   const gsiBtnRef = useRef<HTMLDivElement | null>(null);
@@ -161,7 +186,7 @@ export default function CartSignView({
 
   // 依車號狀態與使用者身分預選動作類型，換車時清空異常標記
   useEffect(() => {
-    setFlaggedIds([]);
+    setDeviceMarks({});
     if (verifiedUser && !verifiedUser.registered) {
       setActionType("臨時借用");
       return;
@@ -175,13 +200,53 @@ export default function CartSignView({
     }
   }, [currentCart, verifiedUser]);
 
-  // 撈出綁在此平板車上的所有載具
+  // 撈出綁在此平板車上的所有載具，依平板位置編號自然排序
   const cartTablets = useMemo(() => {
     if (!selectedCartId) return [];
-    return tabletData.filter(
-      (t) => String(t["平板車ID"] || "").trim() === selectedCartId.trim()
-    );
+    return tabletData
+      .filter((t) => String(t["平板車ID"] || "").trim() === selectedCartId.trim())
+      .sort((a, b) => {
+        const slotA = String(a["平板位置編號"] || "").trim();
+        const slotB = String(b["平板位置編號"] || "").trim();
+        if (slotA && slotB) {
+          const cmp = slotA.localeCompare(slotB, "zh-TW", { numeric: true });
+          if (cmp !== 0) return cmp;
+        } else if (slotA || slotB) {
+          return slotA ? -1 : 1;
+        }
+        return String(a["設備ID"] || "").localeCompare(
+          String(b["設備ID"] || ""),
+          "zh-TW",
+          { numeric: true }
+        );
+      });
   }, [tabletData, selectedCartId]);
+
+  const markedDevices = useMemo(() => {
+    return cartTablets
+      .map((t) => {
+        const id = String(t["設備ID"] || "").trim();
+        const mark = deviceMarks[id] || "正常";
+        return { t, id, mark };
+      })
+      .filter((item) => item.mark !== "正常");
+  }, [cartTablets, deviceMarks]);
+
+  const cycleDeviceMark = (id: string) => {
+    setDeviceMarks((prev) => {
+      const current = prev[id] || "正常";
+      const next =
+        DEVICE_MARK_STATES[
+          (DEVICE_MARK_STATES.indexOf(current) + 1) % DEVICE_MARK_STATES.length
+        ];
+      if (next === "正常") {
+        const rest = { ...prev };
+        delete rest[id];
+        return rest;
+      }
+      return { ...prev, [id]: next };
+    });
+  };
 
   const tabletModelSummary = useMemo(() => {
     const map: Record<string, number> = {};
@@ -345,12 +410,11 @@ export default function CartSignView({
       const sigBase64 = sigPadRef.current.toDataURL("image/png");
       const snapshotIds = cartTablets.map((t) => String(t["設備ID"] || "").trim()).filter(Boolean);
       const flaggedText =
-        flaggedIds.length > 0
-          ? `[點交異常設備: ${flaggedIds
-              .map((id) => {
-                const t = cartTablets.find((r) => String(r["設備ID"] || "").trim() === id);
-                const model = t ? String(t["型號"] || t["設備類型"] || "").trim() : "";
-                return model ? `${id}(${model})` : id;
+        markedDevices.length > 0
+          ? `[點交標記: ${markedDevices
+              .map(({ t, id, mark }) => {
+                const slot = String(t["平板位置編號"] || "").trim();
+                return slot ? `${slot}號(${id})-${mark}` : `${id}-${mark}`;
               })
               .join("、")}]`
           : "";
@@ -482,7 +546,7 @@ export default function CartSignView({
                 onClick={() => {
                   setReceipt(null);
                   setNote("");
-                  setFlaggedIds([]);
+                  setDeviceMarks({});
                 }}
               >
                 繼續簽領其他車次
@@ -641,48 +705,41 @@ export default function CartSignView({
                   ) : (
                     <>
                       <div className="flex flex-wrap items-center justify-between gap-1 text-xs sm:text-sm text-slate-600">
-                        <span>點擊設備可標記「缺機 / 損壞」，送出時自動附於備註</span>
-                        {flaggedIds.length > 0 && (
+                        <span>點擊位置編號可輪替標記（正常 → 外借 → 缺機 → 損壞），非正常項目將自動附於備註</span>
+                        {markedDevices.length > 0 && (
                           <span className="font-bold text-rose-600">
-                            已標記 {flaggedIds.length} 台異常
+                            已標記 {markedDevices.length} 台
                           </span>
                         )}
                       </div>
-                      <div className="max-h-56 overflow-y-auto divide-y divide-slate-200/70 border border-white/75 rounded-xl bg-white/40">
+                      <div className="max-h-60 overflow-y-auto divide-y divide-slate-200/70 border border-white/75 rounded-xl bg-white/40">
                         {cartTablets.map((t) => {
                           const id = String(t["設備ID"] || "").trim();
-                          const isFlagged = flaggedIds.includes(id);
+                          const slot = String(t["平板位置編號"] || "").trim();
+                          const mark: DeviceMarkState = deviceMarks[id] || "正常";
+                          const style = DEVICE_MARK_STYLE[mark];
                           return (
                             <button
                               key={t._rowId || id}
                               type="button"
-                              onClick={() =>
-                                setFlaggedIds((prev) =>
-                                  prev.includes(id)
-                                    ? prev.filter((x) => x !== id)
-                                    : [...prev, id]
-                                )
-                              }
-                              className={`w-full px-3 py-2.5 flex items-center justify-between text-left text-sm transition-colors ${
-                                isFlagged
-                                  ? "bg-rose-50/90 text-rose-900"
-                                  : "hover:bg-white/60 text-slate-800"
-                              }`}
+                              onClick={() => cycleDeviceMark(id)}
+                              className={`w-full px-3 py-2.5 flex items-center justify-between text-left text-sm transition-colors ${style.row}`}
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <span className="font-mono font-bold">{id}</span>
+                                <span className="font-mono font-bold text-base text-slate-900 shrink-0">
+                                  {slot ? `#${slot}` : id}
+                                </span>
+                                <span className="text-xs font-mono text-slate-500 shrink-0">
+                                  {slot ? id : ""}
+                                </span>
                                 <span className="text-slate-600 truncate">
                                   {t["型號"] || t["設備類型"] || ""}
                                 </span>
                               </div>
                               <span
-                                className={`shrink-0 px-2 py-0.5 rounded-md text-xs ${
-                                  isFlagged
-                                    ? "bg-rose-600 text-white font-semibold"
-                                    : "bg-slate-900/5 text-slate-700"
-                                }`}
+                                className={`shrink-0 px-2.5 py-0.5 rounded-lg text-xs font-medium ${style.badge}`}
                               >
-                                {isFlagged ? "標記異常" : String(t["設備狀態"] || "正常")}
+                                {mark}
                               </span>
                             </button>
                           );
