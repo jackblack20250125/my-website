@@ -414,7 +414,7 @@ export default function CartSignView({
           ? `[點交標記: ${markedDevices
               .map(({ t, id, mark }) => {
                 const slot = String(t["平板位置編號"] || "").trim();
-                return slot ? `${slot}號(${id})-${mark}` : `${id}-${mark}`;
+                return slot ? `${slot}號-${mark}` : `${id}-${mark}`;
               })
               .join("、")}]`
           : "";
@@ -728,9 +728,6 @@ export default function CartSignView({
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <span className="font-mono font-bold text-base text-slate-900 shrink-0">
                                   {slot ? `#${slot}` : id}
-                                </span>
-                                <span className="text-xs font-mono text-slate-500 shrink-0">
-                                  {slot ? id : ""}
                                 </span>
                                 <span className="text-slate-600 truncate">
                                   {t["型號"] || t["設備類型"] || ""}
