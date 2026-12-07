@@ -939,7 +939,10 @@ export default function ClassroomView({
                         {diff.removed.map(({ id, current }) => (
                           <div key={id} className="px-3 py-2 flex items-center justify-between gap-2">
                             <div>
-                              <span className="font-mono font-bold text-rose-900">{id}</span>
+                              <span className="font-mono font-bold text-rose-900">
+                                {current?.["平板位置編號"] ? `#${current["平板位置編號"]} · ` : ""}
+                                {id}
+                              </span>
                               {current && (
                                 <span className="text-slate-600 ml-2">
                                   {current["型號"] || current["設備類型"] || ""}
@@ -970,7 +973,10 @@ export default function ClassroomView({
                           return (
                             <div key={id} className="px-3 py-2 flex items-center justify-between gap-2">
                               <div>
-                                <span className="font-mono font-bold text-blue-900">{id}</span>
+                                <span className="font-mono font-bold text-blue-900">
+                                  {t["平板位置編號"] ? `#${t["平板位置編號"]} · ` : ""}
+                                  {id}
+                                </span>
                                 <span className="text-slate-600 ml-2">
                                   {t["型號"] || t["設備類型"] || ""}
                                   {t["設備編號"] ? ` (${t["設備編號"]})` : ""}
@@ -1003,7 +1009,10 @@ export default function ClassroomView({
                         <div className="px-3 pb-2.5 pt-1 border-t border-slate-200 max-h-44 overflow-y-auto divide-y divide-slate-100">
                           {diff.matched.map(({ id, current }) => (
                             <div key={id} className="py-1 flex items-center justify-between text-xs">
-                              <span className="font-mono text-slate-800 font-medium">{id}</span>
+                              <span className="font-mono text-slate-800 font-medium">
+                                {current?.["平板位置編號"] ? `#${current["平板位置編號"]} · ` : ""}
+                                {id}
+                              </span>
                               <span className="text-slate-500">
                                 {current
                                   ? `${current["型號"] || current["設備類型"] || "未指定"} · ${current["設備狀態"] || ""}`
