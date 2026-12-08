@@ -48,6 +48,8 @@ import {
   MapPin,
   User,
   RotateCcw,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 interface ClassroomViewProps {
@@ -65,7 +67,8 @@ export default function ClassroomView({
   loading,
   onStartSign,
 }: ClassroomViewProps) {
-  const [cartFilter, setCartFilter] = useState<"all" | "stationed">("all");
+  const [cartFilter, setCartFilter] = useState<"all" | "stationed" | "standby">("all");
+  const [showStandby, setShowStandby] = useState(true);
   const [locationFilter, setLocationFilter] = useState<string>("all");
   const [managerFilter, setManagerFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -219,6 +222,9 @@ export default function ClassroomView({
       if (cartFilter === "stationed" && !status.includes("班級駐點")) {
         return false;
       }
+      if (cartFilter === "standby" && status.includes("班級駐點")) {
+        return false;
+      }
       if (locationFilter !== "all" && loc !== locationFilter) return false;
       if (managerFilter !== "all" && mgr !== managerFilter) return false;
       if (statusFilter !== "all" && status !== statusFilter) return false;
@@ -248,6 +254,20 @@ export default function ClassroomView({
     setStatusFilter("all");
     setCartSearch("");
   };
+
+  // 分流：已駐點 vs 未駐點
+  const { stationedCarts, standbyCarts } = useMemo(() => {
+    const stationed: SheetRow[] = [];
+    const standby: SheetRow[] = [];
+    filteredCarts.forEach((c) => {
+      if (String(c["狀態"] || "").includes("班級駐點")) {
+        stationed.push(c);
+      } else {
+        standby.push(c);
+      }
+    });
+    return { stationedCarts: stationed, standbyCarts: standby };
+  }, [filteredCarts]);
 
   // 過濾後的簽領紀錄表
   const filteredLogs = useMemo(() => {
@@ -432,6 +452,17 @@ export default function ClassroomView({
                 >
                   駐點中 ({summary.stationedCount})
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setCartFilter("standby")}
+                  className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
+                    cartFilter === "standby"
+                      ? "bg-white/90 text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  未駐點 ({summary.standbyCount})
+                </button>
               </div>
 
               <div className="relative w-44 sm:w-52">
@@ -505,7 +536,7 @@ export default function ClassroomView({
           </div>
         </CardHeader>
 
-        <CardContent className="p-4 sm:p-5">
+        <CardContent className="p-4 sm:p-5 space-y-6">
           {loading && cartData.length === 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {Array.from({ length: 6 }).map((_, idx) => (
@@ -517,138 +548,270 @@ export default function ClassroomView({
               沒有符合條件的平板車資料
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredCarts.map((cart) => {
-                const cid = String(cart["平板車ID編號"] || "");
-                const keyNo = formatKeyId(cart["鑰匙編號"]);
-                const status = String(cart["狀態"] || "");
-                const isStationed = status.includes("班級駐點");
-                const liveCount = (tabletsByCart[cid] || []).length;
-                const latest = latestLogByCart[cid];
-                const latestDiff =
-                  latest && latest["動作類型"] !== "學期歸還" ? diffSnapshot(latest) : null;
-                const signedCount = latestDiff ? Number(latest["設備數量"] || 0) : null;
-                const hasMismatch =
-                  isStationed &&
-                  latestDiff !== null &&
-                  (latestDiff.hasDiff || signedCount !== liveCount);
+            <>
+              {/* ── 區塊 A：班級駐點中（大卡片強調） ────────────────────── */}
+              {cartFilter !== "standby" && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-teal-500 shadow-[0_0_8px_rgba(20,184,166,0.65)]" />
+                      <h3 className="text-sm font-bold text-slate-800">
+                        班級駐點中（{stationedCarts.length} 台）
+                      </h3>
+                    </div>
+                    <span className="text-xs text-teal-700 font-medium">
+                      由各班導師保管與持有鑰匙
+                    </span>
+                  </div>
 
-                return (
-                  <div
-                    key={cart._rowId || cid}
-                    className={`rounded-2xl p-4 flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 ${
-                      isStationed
-                        ? "ios-glass-card ring-1 ring-teal-400/50"
-                        : "ios-glass-subtle hover:bg-white/75"
+                  {stationedCarts.length === 0 ? (
+                    <div className="rounded-2xl ios-glass-subtle p-6 text-center text-xs text-slate-500">
+                      目前無符合條件的「班級駐點中」平板車
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                      {stationedCarts.map((cart) => {
+                        const cid = String(cart["平板車ID編號"] || "");
+                        const keyNo = formatKeyId(cart["鑰匙編號"]);
+                        const status = String(cart["狀態"] || "");
+                        const liveCount = (tabletsByCart[cid] || []).length;
+                        const latest = latestLogByCart[cid];
+                        const latestDiff =
+                          latest && latest["動作類型"] !== "學期歸還"
+                            ? diffSnapshot(latest)
+                            : null;
+                        const signedCount = latestDiff
+                          ? Number(latest["設備數量"] || 0)
+                          : null;
+                        const hasMismatch =
+                          latestDiff !== null &&
+                          (latestDiff.hasDiff || signedCount !== liveCount);
+
+                        return (
+                          <div
+                            key={cart._rowId || cid}
+                            className="rounded-2xl p-4 flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 ios-glass-card ring-1 ring-teal-400/60 border-l-4 border-l-teal-500"
+                          >
+                            <div className="space-y-3">
+                              {/* 最上方放大強調：位置 + 保管 */}
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="space-y-1 min-w-0">
+                                  <div className="flex items-center gap-1.5 text-lg sm:text-xl font-black text-slate-900 tracking-tight leading-snug">
+                                    <MapPin className="w-4 h-4 text-teal-600 shrink-0" />
+                                    <span className="truncate">
+                                      {cart["所在位置"] || "未指定位置"}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 text-sm sm:text-base font-bold text-teal-800 leading-tight">
+                                    <User className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                                    <span className="truncate">
+                                      保管：{cart["管理者"] || "未指定"}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <Badge className="text-xs shrink-0 font-medium rounded-full px-2.5 py-0.5 bg-gradient-to-r from-teal-500 to-cyan-600 text-white border-0 shadow-sm">
+                                  {status || "班級駐點"}
+                                </Badge>
+                              </div>
+
+                              {/* 次要識別：車號、鑰匙編號、綁定台數 */}
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                <span className="px-2 py-0.5 rounded-lg bg-slate-900/5 border border-slate-900/10 font-mono font-bold text-slate-800">
+                                  車號 {cid}
+                                </span>
+                                {keyNo && (
+                                  <span className="px-2 py-0.5 rounded-lg bg-indigo-500/10 border border-indigo-300/40 font-mono font-semibold text-indigo-800 flex items-center gap-1">
+                                    <KeyRound className="w-3 h-3" />
+                                    鑰匙 {keyNo}
+                                  </span>
+                                )}
+                                <span className="px-2 py-0.5 rounded-lg bg-slate-900/5 text-slate-700 font-medium">
+                                  {liveCount} 台
+                                </span>
+                                {hasMismatch && latest && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setShowMatchedList(false);
+                                      setSnapshotLog(latest);
+                                    }}
+                                    className="px-2 py-0.5 rounded-lg bg-amber-100/90 hover:bg-amber-200 text-amber-900 font-medium flex items-center gap-1 transition-colors"
+                                    title="點擊比對異動設備明細"
+                                  >
+                                    <AlertTriangle className="w-3 h-3" />
+                                    {latestDiff &&
+                                    (latestDiff.removed.length > 0 ||
+                                      latestDiff.added.length > 0)
+                                      ? `異動：少${latestDiff.removed.length}/多${latestDiff.added.length}`
+                                      : `簽領 ${signedCount} 台`}
+                                  </button>
+                                )}
+                              </div>
+
+                              {latest && (
+                                <div className="text-xs text-slate-500 bg-white/60 border border-white/80 rounded-xl px-2.5 py-2 space-y-0.5">
+                                  <div className="flex items-center justify-between">
+                                    <span className="font-medium text-slate-700">
+                                      最近：{latest["動作類型"]}（{latest["保管導師"]}）
+                                    </span>
+                                    <span className="font-mono text-xs text-slate-400">
+                                      {String(latest["簽領時間"] || "").slice(0, 16)}
+                                    </span>
+                                  </div>
+                                  {latest["驗證信箱"] && (
+                                    <div className="font-mono text-xs text-teal-700 flex items-center gap-1 truncate">
+                                      <UserCheck className="w-3 h-3 shrink-0" />
+                                      {latest["驗證信箱"]}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 pt-2 border-t border-white/60">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="flex-1 h-8 text-xs rounded-xl bg-white/65 border-white/80 hover:bg-white"
+                                onClick={() => {
+                                  setCopied(false);
+                                  setQrCartId(cid);
+                                }}
+                              >
+                                <QrCode className="w-3.5 h-3.5 mr-1.5 text-slate-600" />
+                                QR Code
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="flex-1 h-8 text-xs rounded-xl bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-600 hover:to-cyan-700 text-white shadow-md shadow-teal-500/20"
+                                onClick={() => onStartSign(cid)}
+                              >
+                                <PenTool className="w-3.5 h-3.5 mr-1.5" />
+                                歸還 / 交接
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ── 區塊 B：未駐點 / 校內待命（可摺疊的緊湊卡片列） ──────── */}
+              {cartFilter !== "stationed" && standbyCarts.length > 0 && (
+                <div className="space-y-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (cartFilter === "all") setShowStandby((v) => !v);
+                    }}
+                    className={`w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 ios-glass-subtle transition-colors ${
+                      cartFilter === "all"
+                        ? "hover:bg-white/75 cursor-pointer"
+                        : "cursor-default"
                     }`}
                   >
-                    <div className="space-y-3">
-                      {/* ── 最上方放大強調：位置 + 保管 ── */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex items-center gap-1.5 text-lg sm:text-xl font-black text-slate-900 tracking-tight leading-snug">
-                            <MapPin className="w-4 h-4 text-teal-600 shrink-0" />
-                            <span className="truncate">{cart["所在位置"] || "未指定位置"}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 text-sm sm:text-base font-bold text-teal-800 leading-tight">
-                            <User className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                            <span className="truncate">保管：{cart["管理者"] || "未指定"}</span>
-                          </div>
-                        </div>
-
-                        <Badge
-                          className={`text-xs shrink-0 font-medium rounded-full px-2.5 py-0.5 ${
-                            isStationed
-                              ? "bg-gradient-to-r from-teal-500 to-cyan-600 text-white border-0 shadow-sm"
-                              : status.includes("正常")
-                              ? "bg-emerald-500/15 text-emerald-800 border border-emerald-300/60"
-                              : "bg-amber-500/15 text-amber-800 border border-amber-300/60"
-                          }`}
-                        >
-                          {status || "未知"}
-                        </Badge>
-                      </div>
-
-                      {/* ── 次要識別：車號、鑰匙編號、綁定台數 ── */}
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <span className="px-2 py-0.5 rounded-lg bg-slate-900/5 border border-slate-900/10 font-mono font-bold text-slate-800">
-                          車號 {cid}
-                        </span>
-                        {keyNo && (
-                          <span className="px-2 py-0.5 rounded-lg bg-indigo-500/10 border border-indigo-300/40 font-mono font-semibold text-indigo-800 flex items-center gap-1">
-                            <KeyRound className="w-3 h-3" />
-                            鑰匙 {keyNo}
-                          </span>
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-slate-400" />
+                      <span className="text-sm font-bold text-slate-700">
+                        未駐點 / 校內待命（{standbyCarts.length} 台）
+                      </span>
+                    </div>
+                    {cartFilter === "all" && (
+                      <span className="flex items-center gap-1 text-xs font-medium text-slate-500">
+                        {showStandby ? "收合清單" : "展開清單"}
+                        {showStandby ? (
+                          <ChevronUp className="w-4 h-4" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4" />
                         )}
-                        <span className="px-2 py-0.5 rounded-lg bg-slate-900/5 text-slate-700 font-medium">
-                          {liveCount} 台
-                        </span>
-                        {hasMismatch && latest && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowMatchedList(false);
-                              setSnapshotLog(latest);
-                            }}
-                            className="px-2 py-0.5 rounded-lg bg-amber-100/90 hover:bg-amber-200 text-amber-900 font-medium flex items-center gap-1 transition-colors"
-                            title="點擊比對異動設備明細"
+                      </span>
+                    )}
+                  </button>
+
+                  {(cartFilter === "standby" || showStandby) && (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                      {standbyCarts.map((cart) => {
+                        const cid = String(cart["平板車ID編號"] || "");
+                        const keyNo = formatKeyId(cart["鑰匙編號"]);
+                        const status = String(cart["狀態"] || "");
+                        const liveCount = (tabletsByCart[cid] || []).length;
+
+                        return (
+                          <div
+                            key={cart._rowId || cid}
+                            className="rounded-xl px-3.5 py-2.5 ios-glass-subtle hover:bg-white/75 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                           >
-                            <AlertTriangle className="w-3 h-3" />
-                            {latestDiff && (latestDiff.removed.length > 0 || latestDiff.added.length > 0)
-                              ? `異動：少${latestDiff.removed.length}/多${latestDiff.added.length}`
-                              : `簽領 ${signedCount} 台`}
-                          </button>
-                        )}
-                      </div>
-
-                      {latest && (
-                        <div className="text-xs text-slate-500 bg-white/60 border border-white/80 rounded-xl px-2.5 py-2 space-y-0.5">
-                          <div className="flex items-center justify-between">
-                            <span className="font-medium text-slate-700">
-                              最近：{latest["動作類型"]}（{latest["保管導師"]}）
-                            </span>
-                            <span className="font-mono text-xs text-slate-400">
-                              {String(latest["簽領時間"] || "").slice(0, 16)}
-                            </span>
-                          </div>
-                          {latest["驗證信箱"] && (
-                            <div className="font-mono text-xs text-teal-700 flex items-center gap-1 truncate">
-                              <UserCheck className="w-3 h-3 shrink-0" />
-                              {latest["驗證信箱"]}
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-bold text-sm text-slate-900 flex items-center gap-1">
+                                  <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                                  {cart["所在位置"] || "未指定"}
+                                </span>
+                                <span className="text-xs text-slate-500">
+                                  保管：{cart["管理者"] || "未指定"}
+                                </span>
+                                <Badge
+                                  variant="outline"
+                                  className={`text-xs rounded-full px-2 py-0 ${
+                                    status.includes("正常")
+                                      ? "bg-emerald-500/10 text-emerald-700 border-emerald-300/60"
+                                      : "bg-amber-500/10 text-amber-800 border-amber-300/60"
+                                  }`}
+                                >
+                                  {status || "未知"}
+                                </Badge>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+                                <span className="font-mono font-semibold text-slate-800">
+                                  車號 {cid}
+                                </span>
+                                {keyNo && (
+                                  <span className="font-mono text-indigo-700">
+                                    · 鑰匙 {keyNo}
+                                  </span>
+                                )}
+                                <span>· {liveCount} 台</span>
+                              </div>
                             </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
 
-                    <div className="flex items-center gap-2 pt-2 border-t border-white/60">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="flex-1 h-8 text-xs rounded-xl bg-white/65 border-white/80 hover:bg-white"
-                        onClick={() => {
-                          setCopied(false);
-                          setQrCartId(cid);
-                        }}
-                      >
-                        <QrCode className="w-3.5 h-3.5 mr-1.5 text-slate-600" />
-                        QR Code
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="flex-1 h-8 text-xs rounded-xl bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-600 hover:to-cyan-700 text-white shadow-md shadow-teal-500/20"
-                        onClick={() => onStartSign(cid)}
-                      >
-                        <PenTool className="w-3.5 h-3.5 mr-1.5" />
-                        {isStationed ? "歸還 / 交接" : "現場簽領"}
-                      </Button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-8 px-2.5 text-xs rounded-lg bg-white/70 border-white/80 hover:bg-white"
+                                onClick={() => {
+                                  setCopied(false);
+                                  setQrCartId(cid);
+                                }}
+                                title="產生該車 QR Code"
+                              >
+                                <QrCode className="w-3.5 h-3.5 mr-1 text-slate-600" />
+                                QR
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="h-8 px-2.5 text-xs rounded-lg bg-slate-800 hover:bg-teal-700 text-white"
+                                onClick={() => onStartSign(cid)}
+                              >
+                                <PenTool className="w-3.5 h-3.5 mr-1" />
+                                簽領
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>
