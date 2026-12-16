@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>IoT 盤點簽名確認</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://script.google.com" crossorigin />
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
   <script>/*!
  * Signature Pad v4.1.7 | https://github.com/szimek/signature_pad
@@ -232,7 +234,7 @@
     <div class="state-screen" id="successScreen">
       <div class="state-icon">✅</div>
       <div class="state-title">簽名已送出！</div>
-      <div class="state-sub" id="successSub">3 秒後返回…</div>
+      <div class="state-sub" id="successSub">1 秒後返回…</div>
       <div class="countdown-bar-wrap" style="width:180px">
         <div class="countdown-bar" id="countdownBar"></div>
       </div>
@@ -296,11 +298,33 @@
       btnSubmit.disabled = true;
     });
 
+    // ── 背景預熱 GAS（趁使用者簽名時提前消化冷啟動與 TLS 握手）──
+    setTimeout(() => {
+      fetch(`${API_URL}?action=ping`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
+    }, 200);
+
+    // ── 縮小簽名圖檔（保留 PNG 格式，降低高 DPI 裝置傳輸體積）──
+    function exportCompactSignature(maxWidth = 480) {
+      const srcWidth = canvas.width;
+      const srcHeight = canvas.height;
+      if (!srcWidth || !srcHeight) return pad.toDataURL('image/png');
+
+      const targetWidth = Math.min(srcWidth, maxWidth);
+      const targetHeight = Math.round(targetWidth * (srcHeight / srcWidth));
+
+      const out = document.createElement('canvas');
+      out.width = targetWidth;
+      out.height = targetHeight;
+      out.getContext('2d').drawImage(canvas, 0, 0, targetWidth, targetHeight);
+      return out.toDataURL('image/png');
+    }
+
     // ── 送出 ──
     btnSubmit.addEventListener('click', async () => {
       if (pad.isEmpty()) return;
+      btnSubmit.disabled = true;
 
-      const sigBase64 = pad.toDataURL('image/png');
+      const sigBase64 = exportCompactSignature();
 
       // 顯示 loading
       document.getElementById('sigSection').style.display = 'none';
@@ -324,11 +348,12 @@
         // 成功
         document.getElementById('loadingScreen').classList.remove('show');
         document.getElementById('successScreen').classList.add('show');
-        startCountdown(3);
+        startCountdown(1);
 
       } catch(err) {
         document.getElementById('loadingScreen').classList.remove('show');
         document.getElementById('sigSection').style.display = '';
+        btnSubmit.disabled = pad.isEmpty();
         const errEl = document.getElementById('errMsg');
         errEl.textContent = '❌ 送出失敗：' + err.message;
         errEl.classList.add('show');
@@ -339,9 +364,11 @@
       const bar  = document.getElementById('countdownBar');
       const sub  = document.getElementById('successSub');
       let remaining = secs;
+      sub.textContent = `${remaining} 秒後返回…`;
 
       bar.style.transition = 'none';
       bar.style.width = '100%';
+      bar.offsetWidth; // 強制 reflow 讓倒數條動畫正常觸發
 
       requestAnimationFrame(() => {
         bar.style.transition = `width ${secs}s linear`;
