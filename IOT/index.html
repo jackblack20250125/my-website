@@ -310,8 +310,8 @@
     }
 
     .unit-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
+      background: linear-gradient(135deg, #fef2f2, #fee2e2);
+      border: 1px solid #f87171;
       border-radius: 16px;
       padding: 24px 22px;
       cursor: pointer;
@@ -338,7 +338,7 @@
     .unit-card:hover {
       transform: translateY(-5px);
       box-shadow: var(--shadow-lg);
-      border-color: var(--primary-light);
+      border-color: #ef4444;
     }
 
     .unit-card-index {
@@ -377,15 +377,16 @@
       align-items: center;
       gap: 6px;
       font-size: .7rem;
-      color: var(--text-muted);
+      color: #dc2626;
+      font-weight: 600;
     }
 
     .dot {
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: var(--text-muted);
-      opacity: .5;
+      background: #dc2626;
+      opacity: 1;
     }
 
     /* skeleton */
@@ -658,6 +659,10 @@
     .unit-card.confirmed {
       border-color: #10b981;
       background: linear-gradient(135deg, #f0fdf4, #ecfdf5);
+    }
+
+    .unit-card.confirmed:hover {
+      border-color: #059669;
     }
 
     .unit-card.confirmed .dot {
