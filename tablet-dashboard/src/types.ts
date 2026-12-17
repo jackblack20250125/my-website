@@ -48,6 +48,7 @@ export const cartColumns: ColDef[] = [
   { key: "管理者",       label: "管理者",     defaultVisible: true,  filterable: true  },
   { key: "狀態",         label: "狀態",       defaultVisible: true,  filterable: true  },
   { key: "單機外借",     label: "單機外借",   defaultVisible: true,  filterable: true  },
+  { key: "特殊記事",     label: "特殊記事",   defaultVisible: true,  filterable: false },
   { key: "入校年度",     label: "入校年度",   defaultVisible: false, filterable: true  },
   { key: "相關計畫",     label: "相關計畫",   defaultVisible: true,  filterable: true  },
   { key: "過保年限",     label: "過保年限",   defaultVisible: false, filterable: false },

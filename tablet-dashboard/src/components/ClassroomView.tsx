@@ -81,6 +81,7 @@ export default function ClassroomView({
   const [locationFilter, setLocationFilter] = useState<string>("all");
   const [managerFilter, setManagerFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [specialNoteOnly, setSpecialNoteOnly] = useState(false);
   const [cartSearch, setCartSearch] = useState("");
   const [logTab, setLogTab] = useState<"cart" | "single">("cart");
   const [logSearch, setLogSearch] = useState("");
@@ -238,6 +239,14 @@ export default function ClassroomView({
     };
   }, [cartData]);
 
+  const specialNoteCount = useMemo(
+    () =>
+      cartData.filter(
+        (c) => String(c["特殊記事"] ?? c["記事"] ?? "").trim() !== ""
+      ).length,
+    [cartData]
+  );
+
   // 過濾後的平板車卡片清單
   const filteredCarts = useMemo(() => {
     const q = cartSearch.trim().toLowerCase();
@@ -246,6 +255,7 @@ export default function ClassroomView({
       const mgr = String(c["管理者"] || "").trim();
       const status = String(c["狀態"] || "").trim();
       const keyFormatted = formatKeyId(c["鑰匙編號"]);
+      const specialNote = String(c["特殊記事"] ?? c["記事"] ?? "").trim();
 
       if (cartFilter === "stationed" && !status.includes("班級駐點")) {
         return false;
@@ -253,6 +263,7 @@ export default function ClassroomView({
       if (cartFilter === "standby" && status.includes("班級駐點")) {
         return false;
       }
+      if (specialNoteOnly && !specialNote) return false;
       if (locationFilter !== "all" && loc !== locationFilter) return false;
       if (managerFilter !== "all" && mgr !== managerFilter) return false;
       if (statusFilter !== "all" && status !== statusFilter) return false;
@@ -264,12 +275,14 @@ export default function ClassroomView({
         mgr,
         keyFormatted,
         c["鑰匙編號"],
+        specialNote,
       ].some((v) => String(v || "").toLowerCase().includes(q));
     });
-  }, [cartData, cartFilter, locationFilter, managerFilter, statusFilter, cartSearch]);
+  }, [cartData, cartFilter, specialNoteOnly, locationFilter, managerFilter, statusFilter, cartSearch]);
 
   const hasCartFilters =
     cartFilter !== "all" ||
+    specialNoteOnly ||
     locationFilter !== "all" ||
     managerFilter !== "all" ||
     statusFilter !== "all" ||
@@ -277,6 +290,7 @@ export default function ClassroomView({
 
   const resetCartFilters = () => {
     setCartFilter("all");
+    setSpecialNoteOnly(false);
     setLocationFilter("all");
     setManagerFilter("all");
     setStatusFilter("all");
@@ -672,6 +686,21 @@ export default function ClassroomView({
               </SelectContent>
             </Select>
 
+            {specialNoteCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setSpecialNoteOnly((v) => !v)}
+                className={`h-8 px-3 text-xs font-bold rounded-xl border transition-all flex items-center gap-1 ${
+                  specialNoteOnly
+                    ? "bg-rose-600 text-white border-rose-600 shadow-sm"
+                    : "bg-rose-50/90 text-rose-800 border-rose-300 hover:bg-rose-100"
+                }`}
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                特殊記事 ({specialNoteCount})
+              </button>
+            )}
+
             {hasCartFilters && (
               <Button
                 type="button"
@@ -728,6 +757,8 @@ export default function ClassroomView({
                         const liveCount = (tabletsByCart[cid] || []).length;
                         const borrowedInCart = borrowedTabletsByCart[cid] || [];
                         const hasBorrowed = borrowedInCart.length > 0;
+                        const specialNote = String(cart["特殊記事"] ?? cart["記事"] ?? "").trim();
+                        const hasSpecialNote = specialNote !== "";
                         const latest = latestLogByCart[cid];
                         const latestDiff =
                           latest && latest["動作類型"] !== "學期歸還"
@@ -744,7 +775,9 @@ export default function ClassroomView({
                           <div
                             key={cart._rowId || cid}
                             className={`rounded-2xl p-4 flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 ios-glass-card ${
-                              hasBorrowed
+                              hasSpecialNote
+                                ? "bg-rose-50/90 ring-2 ring-rose-400/85 border-l-4 border-l-rose-500"
+                                : hasBorrowed
                                 ? "bg-amber-50/85 ring-2 ring-amber-400/85 border-l-4 border-l-amber-500"
                                 : "ring-1 ring-teal-400/60 border-l-4 border-l-teal-500"
                             }`}
@@ -754,13 +787,37 @@ export default function ClassroomView({
                               <div className="flex items-start justify-between gap-2">
                                 <div className="space-y-1 min-w-0">
                                   <div className="flex items-center gap-1.5 text-lg sm:text-xl font-black text-slate-900 tracking-tight leading-snug">
-                                    <MapPin className={`w-4 h-4 shrink-0 ${hasBorrowed ? "text-amber-600" : "text-teal-600"}`} />
+                                    <MapPin
+                                      className={`w-4 h-4 shrink-0 ${
+                                        hasSpecialNote
+                                          ? "text-rose-600"
+                                          : hasBorrowed
+                                          ? "text-amber-600"
+                                          : "text-teal-600"
+                                      }`}
+                                    />
                                     <span className="truncate">
                                       {cart["所在位置"] || "未指定位置"}
                                     </span>
                                   </div>
-                                  <div className={`flex items-center gap-1.5 text-sm sm:text-base font-bold leading-tight ${hasBorrowed ? "text-amber-900" : "text-teal-800"}`}>
-                                    <User className={`w-3.5 h-3.5 shrink-0 ${hasBorrowed ? "text-amber-600" : "text-teal-600"}`} />
+                                  <div
+                                    className={`flex items-center gap-1.5 text-sm sm:text-base font-bold leading-tight ${
+                                      hasSpecialNote
+                                        ? "text-rose-900"
+                                        : hasBorrowed
+                                        ? "text-amber-900"
+                                        : "text-teal-800"
+                                    }`}
+                                  >
+                                    <User
+                                      className={`w-3.5 h-3.5 shrink-0 ${
+                                        hasSpecialNote
+                                          ? "text-rose-600"
+                                          : hasBorrowed
+                                          ? "text-amber-600"
+                                          : "text-teal-600"
+                                      }`}
+                                    />
                                     <span className="truncate">
                                       保管：{cart["管理者"] || "未指定"}
                                     </span>
@@ -824,6 +881,16 @@ export default function ClassroomView({
                                   </button>
                                 )}
                               </div>
+
+                              {hasSpecialNote && (
+                                <div className="text-xs text-rose-900 bg-rose-100/90 border border-rose-300 rounded-xl px-2.5 py-2 flex items-start gap-1.5">
+                                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+                                  <div>
+                                    <span className="font-bold">特殊記事：</span>
+                                    <span>{specialNote}</span>
+                                  </div>
+                                </div>
+                              )}
 
                               {latest && (
                                 <div className="text-xs text-slate-500 bg-white/60 border border-white/80 rounded-xl px-2.5 py-2 space-y-0.5">
@@ -932,12 +999,16 @@ export default function ClassroomView({
                         const liveCount = (tabletsByCart[cid] || []).length;
                         const borrowedInCart = borrowedTabletsByCart[cid] || [];
                         const hasBorrowed = borrowedInCart.length > 0;
+                        const specialNote = String(cart["特殊記事"] ?? cart["記事"] ?? "").trim();
+                        const hasSpecialNote = specialNote !== "";
 
                         return (
                           <div
                             key={cart._rowId || cid}
                             className={`rounded-xl px-3.5 py-2.5 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
-                              hasBorrowed
+                              hasSpecialNote
+                                ? "bg-rose-100/85 border border-rose-300 ring-1 ring-rose-400/75 hover:bg-rose-100"
+                                : hasBorrowed
                                 ? "bg-amber-100/85 border border-amber-300 ring-1 ring-amber-400/70 hover:bg-amber-100"
                                 : "ios-glass-subtle hover:bg-white/75"
                             }`}
@@ -945,7 +1016,15 @@ export default function ClassroomView({
                             <div className="min-w-0 space-y-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-bold text-sm text-slate-900 flex items-center gap-1">
-                                  <MapPin className={`w-3.5 h-3.5 shrink-0 ${hasBorrowed ? "text-amber-700" : "text-slate-500"}`} />
+                                  <MapPin
+                                    className={`w-3.5 h-3.5 shrink-0 ${
+                                      hasSpecialNote
+                                        ? "text-rose-700"
+                                        : hasBorrowed
+                                        ? "text-amber-700"
+                                        : "text-slate-500"
+                                    }`}
+                                  />
                                   {cart["所在位置"] || "未指定"}
                                 </span>
                                 <span className="text-xs text-slate-500">
@@ -961,6 +1040,11 @@ export default function ClassroomView({
                                 >
                                   {status || "未知"}
                                 </Badge>
+                                {hasSpecialNote && (
+                                  <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-bold">
+                                    特殊記事
+                                  </span>
+                                )}
                                 {hasBorrowed && (
                                   <button
                                     type="button"
@@ -982,6 +1066,11 @@ export default function ClassroomView({
                                 )}
                                 <span>· {liveCount} 台</span>
                               </div>
+                              {hasSpecialNote && (
+                                <div className="text-xs text-rose-900 font-semibold">
+                                  ※ {specialNote}
+                                </div>
+                              )}
                             </div>
 
                             <div className="flex items-center gap-1.5 shrink-0">

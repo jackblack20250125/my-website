@@ -110,7 +110,7 @@ export default function SingleBorrowView({
   const [verifiedUser, setVerifiedUser] = useState<VerifiedUser | null>(null);
 
   // 表單欄位
-  const [classroom, setClassroom] = useState("");
+  const [classroom, setClassroom] = useState("教師備課");
   const [borrowerName, setBorrowerName] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [note, setNote] = useState("");
@@ -139,6 +139,19 @@ export default function SingleBorrowView({
       setSelectedCartId(String(cartData[0]["平板車ID編號"] || ""));
     }
   }, [initialCartId, initialTabletRow, cartData, selectedCartId]);
+
+  const currentCart = useMemo(
+    () =>
+      cartData.find(
+        (c) => String(c["平板車ID編號"] || "").trim() === selectedCartId.trim()
+      ) || null,
+    [cartData, selectedCartId]
+  );
+
+  const currentSpecialNote = useMemo(
+    () => String(currentCart?.["特殊記事"] ?? currentCart?.["記事"] ?? "").trim(),
+    [currentCart]
+  );
 
   // 各平板車目前外借中台數（顯示於選單）
   const borrowedCountByCart = useMemo(() => {
@@ -241,9 +254,6 @@ export default function SingleBorrowView({
               recalledFromLogs: Boolean(u.recalledFromLogs),
             });
             setBorrowerName(u.name || u.googleName || "");
-            if (u.classroom) {
-              setClassroom(u.classroom);
-            }
           } catch (err: unknown) {
             setAuthError(err instanceof Error ? err.message : "驗證時發生錯誤");
           } finally {
@@ -461,6 +471,7 @@ export default function SingleBorrowView({
                 onClick={() => {
                   setReceipt(null);
                   setSelectedIds([]);
+                  setClassroom("教師備課");
                   setNote("");
                 }}
               >
@@ -591,6 +602,16 @@ export default function SingleBorrowView({
               </SelectContent>
             </Select>
           </div>
+
+          {currentSpecialNote && (
+            <div className="rounded-xl bg-rose-50/95 border border-rose-300 px-3.5 py-2.5 text-sm text-rose-900 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold">特殊記事提醒：</span>
+                <span>{currentSpecialNote}</span>
+              </div>
+            </div>
+          )}
 
           {selectedCartId && (
             <div className="space-y-2">
@@ -746,12 +767,30 @@ export default function SingleBorrowView({
                   </Label>
                   <Input
                     id="single-classroom"
-                    placeholder="例：508班 / 生物實驗 / 教師研習"
+                    placeholder="例：教師備課 / 508班 / 教師研習"
                     className="h-11 text-base bg-white/70 border-white/80 rounded-xl"
                     value={classroom}
                     onChange={(e) => setClassroom(e.target.value)}
                     required
                   />
+                  {verifiedUser.classroom && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      {["教師備課", verifiedUser.classroom].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setClassroom(preset)}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                            classroom === preset
+                              ? "bg-teal-600 text-white border-teal-600"
+                              : "bg-white/70 text-slate-700 border-slate-200 hover:bg-white"
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="single-borrower" className="text-sm sm:text-base font-semibold text-slate-700">

@@ -696,6 +696,18 @@ export default function CartSignView({
             </div>
           )}
 
+          {String(currentCart?.["特殊記事"] ?? currentCart?.["記事"] ?? "").trim() && (
+            <div className="rounded-xl bg-rose-50/95 border border-rose-300 px-3.5 py-2.5 text-sm text-rose-900 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold">特殊記事提醒：</span>
+                <span>
+                  {String(currentCart?.["特殊記事"] ?? currentCart?.["記事"] ?? "").trim()}
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* 車內設備明細展開區 */}
           {selectedCartId && (
             <div className="rounded-xl ios-glass-subtle">

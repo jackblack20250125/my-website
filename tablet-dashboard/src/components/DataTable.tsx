@@ -407,11 +407,14 @@ export default function DataTable({
               processed.map((row, i) => {
                 const rowStatusVal = String(row[statusKey] ?? "").trim();
                 const hasSingleLoan = String(row["單機外借"] ?? "").trim() !== "";
+                const hasSpecialNote =
+                  String(row["特殊記事"] ?? row["記事"] ?? "").trim() !== "";
                 const isRowBorrowed =
                   hasSingleLoan ||
                   rowStatusVal.includes("外借") ||
                   rowStatusVal.includes("借出");
                 const isRowIssue =
+                  hasSpecialNote ||
                   rowStatusVal.includes("維修") ||
                   rowStatusVal.includes("報廢") ||
                   rowStatusVal.includes("故障") ||
@@ -422,16 +425,33 @@ export default function DataTable({
                 <TableRow
                   key={row._rowId || `${row["設備ID"] || row["平板車ID編號"] || "row"}_${row["平板車ID"] || ""}_${i}`}
                   className={`transition-colors border-b text-xs ${
-                    isRowBorrowed
+                    isRowIssue
+                      ? "bg-rose-100/80 hover:bg-rose-200/75 border-rose-200 text-rose-950 font-medium"
+                      : isRowBorrowed
                       ? "bg-amber-100/80 hover:bg-amber-200/75 border-amber-200 text-amber-950 font-medium"
-                      : isRowIssue
-                      ? "bg-rose-100/75 hover:bg-rose-200/70 border-rose-200 text-rose-950"
                       : "hover:bg-blue-50/40 border-slate-100 text-slate-700"
                   }`}
                 >
                   {allColumns.map((c) => {
                     if (!visibleColumns[c.key]) return null;
-                    const val = String(row[c.key] ?? "").trim();
+                    const val = String(
+                      c.key === "特殊記事"
+                        ? (row["特殊記事"] ?? row["記事"] ?? "")
+                        : (row[c.key] ?? "")
+                    ).trim();
+                    if (c.key === "特殊記事") {
+                      return (
+                        <TableCell key={c.key} className="py-2.5 max-w-[260px]">
+                          {val ? (
+                            <span className="inline-block px-2 py-0.5 rounded-md bg-rose-600/10 border border-rose-300 text-rose-900 font-semibold">
+                              {val}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </TableCell>
+                      );
+                    }
                     if (c.key === "單機外借") {
                       return (
                         <TableCell key={c.key} className="whitespace-nowrap py-2.5">
