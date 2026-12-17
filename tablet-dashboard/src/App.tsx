@@ -13,6 +13,7 @@ import {
   MENU_ITEMS,
   type SignLogRecord,
   type SingleBorrowRecord,
+  type RepairTicket,
   type SheetRow,
   type VerifiedUser,
 } from "./types";
@@ -86,16 +87,13 @@ export default function App() {
   );
   const [repairTargetRow, setRepairTargetRow] = useState<SheetRow | null>(null);
   const [restoreTargetRow, setRestoreTargetRow] = useState<SheetRow | null>(null);
-  const [qrModalState, setQrModalState] = useState<{
-    open: boolean;
-    cartId: string;
-    tabletId: string;
-  }>({ open: false, cartId: "", tabletId: "" });
+  const [qrTargetRow, setQrTargetRow] = useState<SheetRow | null>(null);
   const [showSingleLogs, setShowSingleLogs] = useState(false);
   const [tabletData, setTabletData] = useState<SheetRow[]>([]);
   const [cartData, setCartData] = useState<SheetRow[]>([]);
   const [logData, setLogData] = useState<SignLogRecord[]>([]);
   const [singleLogData, setSingleLogData] = useState<SingleBorrowRecord[]>([]);
+  const [repairTickets, setRepairTickets] = useState<RepairTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string>("");
@@ -179,9 +177,10 @@ export default function App() {
       setSingleLogData(cleanSingleLogs);
 
       // 自動比對報修系統：若有已標記損壞但報修單全部已「結案(已完成)」的平板，自動同步恢復為「正常」
-      const repairList = Array.isArray(repairRes?.data)
-        ? (repairRes.data as Array<{ desc?: string; status?: string; finishTime?: string; time?: string }>)
+      const repairList: RepairTicket[] = Array.isArray(repairRes?.data)
+        ? (repairRes.data as RepairTicket[])
         : [];
+      setRepairTickets(repairList);
       if (repairList.length > 0) {
         const repairStats: Record<string, { completed: number; pending: number; marker: string }> = {};
         repairList.forEach((item) => {
@@ -544,7 +543,7 @@ export default function App() {
                   </button>
                   <span className="text-slate-300">/</span>
                   <span className="font-semibold text-slate-800 truncate">
-                    單機借還簽名
+                    借還簽名
                   </span>
                 </>
               ) : (
@@ -606,8 +605,15 @@ export default function App() {
             <DashboardView
               tabletData={tabletData}
               cartData={cartData}
+              singleLogData={singleLogData}
+              repairTickets={repairTickets}
               loading={loading}
               onNavigate={setActiveTab}
+              onReturnTablet={openSingleBorrow}
+              onOpenQr={setQrTargetRow}
+              onOpenRepair={setRepairTargetRow}
+              onOpenRestore={setRestoreTargetRow}
+              onOpenLogs={() => setShowSingleLogs(true)}
             />
           )}
 
@@ -640,18 +646,6 @@ export default function App() {
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-8 text-xs bg-white/80 hover:bg-white border-amber-300 text-amber-900"
-                      onClick={() =>
-                        setQrModalState({ open: true, cartId: "", tabletId: "" })
-                      }
-                    >
-                      <QrCode className="w-3.5 h-3.5 mr-1.5 text-amber-600" />
-                      借還 QR Code
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
                       className="h-8 text-xs bg-white/80 hover:bg-white border-slate-200 text-slate-700"
                       onClick={() => setShowSingleLogs(true)}
                     >
@@ -665,7 +659,7 @@ export default function App() {
                       onClick={() => openSingleBorrow()}
                     >
                       <Tablet className="w-3.5 h-3.5 mr-1.5" />
-                      單機借還簽名
+                      平板借還簽名
                     </Button>
                   </div>
                 }
@@ -684,8 +678,8 @@ export default function App() {
                           !borrowed && issue
                             ? "目前設備狀態為異常／損壞，無法外借"
                             : borrowed
-                            ? "點擊進入單機歸還簽名"
-                            : "點擊進入單機外借簽名"
+                            ? "點擊進入歸還簽名"
+                            : "點擊進入外借簽名"
                         }
                         className={`h-7 px-2.5 text-xs rounded-lg font-medium ${
                           borrowed
@@ -704,9 +698,7 @@ export default function App() {
                         size="icon"
                         title="產生此平板借還 QR Code（供手機／平板掃碼簽名）"
                         className="h-7 w-7 rounded-lg border-slate-200 bg-white/85 text-slate-600 hover:text-amber-700 hover:border-amber-300"
-                        onClick={() =>
-                          setQrModalState({ open: true, cartId: cid, tabletId: tid })
-                        }
+                        onClick={() => setQrTargetRow(row)}
                       >
                         <QrCode className="w-3.5 h-3.5" />
                       </Button>
@@ -785,17 +777,14 @@ export default function App() {
         onOpenChange={setShowSingleLogs}
         singleLogData={singleLogData}
         tabletData={tabletData}
+        onReturnTablet={openSingleBorrow}
+        onOpenQr={setQrTargetRow}
       />
 
       <SingleBorrowQrDialog
-        open={qrModalState.open}
-        onOpenChange={(open) =>
-          setQrModalState((prev) => ({ ...prev, open }))
-        }
-        cartData={cartData}
-        tabletData={tabletData}
-        initialCartId={qrModalState.cartId}
-        initialTabletId={qrModalState.tabletId}
+        open={Boolean(qrTargetRow)}
+        onOpenChange={(open) => !open && setQrTargetRow(null)}
+        tabletRow={qrTargetRow}
       />
 
       <RestoreNormalDialog

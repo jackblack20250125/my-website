@@ -9,11 +9,11 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
- * 判斷設備狀態是否為單機外借中
+ * 判斷設備狀態是否為外借／借出使用中
  */
 export function isBorrowedStatus(status: unknown): boolean {
   const s = String(status ?? "");
-  return s.includes("外借") || s.includes("借出");
+  return s.includes("外借") || s.includes("借出") || s.includes("出借");
 }
 
 /**

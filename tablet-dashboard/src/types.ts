@@ -100,6 +100,21 @@ export interface SingleBorrowRecord {
   備註: string;
 }
 
+export interface RepairTicket {
+  rowIndex?: number;
+  time?: string;
+  name?: string;
+  location?: string;
+  desc?: string;
+  status?: string;
+  summary?: string;
+  handler?: string;
+  finishTime?: string;
+  file?: string;
+  extension?: string;
+  email?: string;
+}
+
 // ── 左側選單配置（未來新增第5格、第6格只需在此陣列加項目） ─────────────
 export const MENU_ITEMS: MenuItem[] = [
   { id: "dashboard",  label: "Dashboard",  iconName: "LayoutDashboard", description: "統計總資料" },
