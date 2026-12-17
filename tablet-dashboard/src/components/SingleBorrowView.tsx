@@ -5,6 +5,7 @@ import type { SheetRow, VerifiedUser } from "@/types";
 import { formatTabletSummary, isBorrowedStatus, isIssueStatus } from "@/lib/utils";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 import TabletMetaBadges from "@/components/TabletMetaBadges";
+import SingleBorrowQrDialog from "@/components/SingleBorrowQrDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,7 @@ import {
   LogOut,
   CalendarClock,
   Search,
+  QrCode,
 } from "lucide-react";
 
 const UNASSIGNED_CART = "__UNASSIGNED__";
@@ -126,6 +128,7 @@ export default function SingleBorrowView({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<SingleBorrowReceipt | null>(null);
+  const [showQrModal, setShowQrModal] = useState(false);
 
   const {
     gsiBtnRef,
@@ -526,10 +529,33 @@ export default function SingleBorrowView({
             </p>
           </div>
         </div>
-        <Badge className="bg-amber-500/15 text-amber-900 border-amber-300/70 font-medium text-xs sm:text-sm px-2.5 py-1 rounded-full">
-          <ShieldCheck className="w-3.5 h-3.5 mr-1" /> 單機追蹤模式
-        </Badge>
+        <div className="flex items-center gap-2">
+          {!isStandalone && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 px-2.5 text-xs rounded-full bg-white/80 border-amber-300 text-amber-900 hover:bg-amber-50"
+              onClick={() => setShowQrModal(true)}
+            >
+              <QrCode className="w-3.5 h-3.5 mr-1 text-amber-600" />
+              手機掃碼簽名
+            </Button>
+          )}
+          <Badge className="bg-amber-500/15 text-amber-900 border-amber-300/70 font-medium text-xs sm:text-sm px-2.5 py-1 rounded-full">
+            <ShieldCheck className="w-3.5 h-3.5 mr-1" /> 單機追蹤模式
+          </Badge>
+        </div>
       </div>
+
+      <SingleBorrowQrDialog
+        open={showQrModal}
+        onOpenChange={setShowQrModal}
+        cartData={cartData}
+        tabletData={tabletData}
+        initialCartId={selectedCartId === UNASSIGNED_CART ? "" : selectedCartId}
+        initialTabletId={selectedIds.length === 1 ? selectedIds[0] : ""}
+      />
 
       {/* 1. 選擇動作與勾選平板 */}
       <Card>

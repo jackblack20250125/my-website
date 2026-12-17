@@ -4,6 +4,7 @@ const CONFIG = {
   GOOGLE_CLIENT_ID: '262853581516-ljpub79d54dcesuoreqlk3039hdmg58a.apps.googleusercontent.com',
   ALLOWED_DOMAINS: ['lchs.kh.edu.tw'],
   SIGNATURE_FOLDER_ID: '1FhZOfTO7kTJ5eMTkNEmpArC6uvSPAUtf',
+  REPAIR_API_URL: 'https://script.google.com/macros/s/AKfycbx1nbtXm-RphN_o_lN6cXnome7TQztFlM8kau8aZRG4wofNmisyz9Ui34XbCRwI6Wus_g/exec',
 
   SHEETS: {
     TABLET: '平板資料',
@@ -62,13 +63,84 @@ function doPost(e) {
     lock.waitLock(15000);
     const payload = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const action = payload.action;
+    const ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
 
+    // ── 免 OAuth 例外 A：同步報修已完成（向 repair.html 後端雙向驗證） ──
+    if (action === 'syncRepairCompleted') {
+      const tabletSheet = ss.getSheetByName(CONFIG.SHEETS.TABLET);
+      if (!tabletSheet) {
+        return jsonOut({ status: 'error', message: '找不到【平板資料】工作表' });
+      }
+      const tabletId = String(payload.tabletId || '').trim();
+      if (!tabletId) {
+        return jsonOut({ status: 'error', message: '缺少設備ID' });
+      }
+
+      const check = verifyCompletedRepairTicket_(tabletId);
+      if (!check.completed) {
+        return jsonOut({ status: 'error', message: check.reason || '尚未確認該設備報修已結案' });
+      }
+
+      const props = PropertiesService.getScriptProperties();
+      const propKey = 'SYNC_REPAIR_' + tabletId;
+      if (props.getProperty(propKey) === check.signature) {
+        return jsonOut({ status: 'success', tabletId, updated: false, message: '此結案紀錄已同步過' });
+      }
+
+      const updated = markTabletStatusById_(tabletSheet, tabletId, '正常', true);
+      props.setProperty(propKey, check.signature);
+      return jsonOut({
+        status: 'success',
+        tabletId,
+        updated,
+        newStatus: '正常',
+      });
+    }
+
+    // ── 免 OAuth 例外 B：學生 / 未登入人員報修同時標記為損壞（有傳 idToken 仍會嚴格驗證） ──
+    if (action === 'markTabletDamaged') {
+      let verifiedEmail = '';
+      if (payload.idToken) {
+        const tokenCheck = verifyGoogleToken_(payload.idToken);
+        if (!tokenCheck.valid) {
+          return jsonOut({ status: 'error', message: tokenCheck.message });
+        }
+        verifiedEmail = tokenCheck.email;
+      } else {
+        const reporterName = String(payload.reporterName || '').trim();
+        const location = String(payload.location || '').trim();
+        if (!reporterName || !location) {
+          return jsonOut({ status: 'error', message: '免登入報修請提供報修人姓名／班級座號與地點' });
+        }
+      }
+
+      const tabletSheet = ss.getSheetByName(CONFIG.SHEETS.TABLET);
+      if (!tabletSheet) {
+        return jsonOut({ status: 'error', message: '找不到【平板資料】工作表' });
+      }
+      const tabletId = String(payload.tabletId || '').trim();
+      if (!tabletId) {
+        return jsonOut({ status: 'error', message: '缺少設備ID' });
+      }
+
+      const updated = markTabletStatusById_(tabletSheet, tabletId, '損壞');
+      if (!updated) {
+        return jsonOut({ status: 'error', message: '在【平板資料】找不到設備ID：' + tabletId });
+      }
+
+      return jsonOut({
+        status: 'success',
+        tabletId,
+        newStatus: '損壞',
+        verifiedEmail,
+      });
+    }
+
+    // ── 其餘所有寫入 / 簽領操作皆強制驗證學校 Google 身分 ──
     const auth = verifyGoogleToken_(payload.idToken);
     if (!auth.valid) {
       return jsonOut({ status: 'error', message: auth.message });
     }
-
-    const ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
 
     // ── Action 1：登入後查詢導師身分（若無則自動回溯歷史簽領姓名） ──
     if (action === 'verifyUser') {
@@ -235,8 +307,8 @@ function doPost(e) {
       });
     }
 
-    // ── Action 4：平板報修，將【平板資料】該設備狀態標記為「損壞」 ──────
-    if (action === 'markTabletDamaged') {
+    // ── Action 4：人工確認修復完成，將【平板資料】設備狀態恢復為「正常」 ──
+    if (action === 'restoreTabletNormal') {
       const tabletSheet = ss.getSheetByName(CONFIG.SHEETS.TABLET);
       if (!tabletSheet) {
         return jsonOut({ status: 'error', message: '找不到【平板資料】工作表' });
@@ -246,7 +318,7 @@ function doPost(e) {
         return jsonOut({ status: 'error', message: '缺少設備ID' });
       }
 
-      const updated = markTabletStatusById_(tabletSheet, tabletId, '損壞');
+      const updated = markTabletStatusById_(tabletSheet, tabletId, '正常');
       if (!updated) {
         return jsonOut({ status: 'error', message: '在【平板資料】找不到設備ID：' + tabletId });
       }
@@ -254,7 +326,7 @@ function doPost(e) {
       return jsonOut({
         status: 'success',
         tabletId,
-        newStatus: '損壞',
+        newStatus: '正常',
         verifiedEmail: auth.email,
       });
     }
@@ -412,9 +484,9 @@ function updateTabletBorrowStatus_(tabletSheet, tabletIds, opts) {
 }
 
 /**
- * 依設備ID更新【平板資料】的設備狀態（供報修標記「損壞」使用，不動原本備註或外借備註）
+ * 依設備ID更新【平板資料】的設備狀態（issueOnly=true 時僅當原狀態為損壞/維修/故障/缺機才更新）
  */
-function markTabletStatusById_(tabletSheet, tabletId, nextStatus) {
+function markTabletStatusById_(tabletSheet, tabletId, nextStatus, issueOnly) {
   const data = tabletSheet.getDataRange().getDisplayValues();
   if (data.length <= 1) return false;
 
@@ -425,12 +497,63 @@ function markTabletStatusById_(tabletSheet, tabletId, nextStatus) {
 
   const targetId = String(tabletId).trim();
   for (let i = 1; i < data.length; i++) {
-    if (String(data[i][idxId]).trim() === targetId) {
-      tabletSheet.getRange(i + 1, idxStatus + 1).setValue(nextStatus);
-      return true;
+    if (String(data[i][idxId]).trim() !== targetId) continue;
+    if (issueOnly) {
+      const cur = String(data[i][idxStatus]).trim();
+      if (!/維修|報廢|損壞|故障|缺機/.test(cur)) return false;
     }
+    tabletSheet.getRange(i + 1, idxStatus + 1).setValue(nextStatus);
+    return true;
   }
   return false;
+}
+
+/**
+ * 向 repair.html API 驗證該平板是否確有已結案且無未結案中的報修單
+ */
+function verifyCompletedRepairTicket_(tabletId) {
+  const res = UrlFetchApp.fetch(
+    CONFIG.REPAIR_API_URL + '?action=getRepairs',
+    { muteHttpExceptions: true }
+  );
+  if (res.getResponseCode() !== 200) {
+    return { completed: false, reason: '無法連線報修系統驗證結案狀態' };
+  }
+  const json = JSON.parse(res.getContentText() || '{}');
+  const list = Array.isArray(json.data) ? json.data : [];
+
+  const targetId = String(tabletId).trim();
+  let completedCount = 0;
+  let pendingCount = 0;
+  let latestMarker = '';
+
+  list.forEach((item) => {
+    const desc = String(item.desc || '');
+    const m = desc.match(/\[平板報修\][\s\S]*?設備ID：\s*([^｜|\n\r]+)/);
+    const parsedId = m ? m[1].trim() : '';
+    if (parsedId !== targetId) return;
+
+    const st = String(item.status || '').trim();
+    if (st === '已完成') {
+      completedCount++;
+      if (!latestMarker) {
+        latestMarker = `${item.finishTime || ''}|${item.time || ''}`;
+      }
+    } else if (st === '報修中' || st === '處理中') {
+      pendingCount++;
+    }
+  });
+
+  if (completedCount === 0) {
+    return { completed: false, reason: '報修系統查無此設備的已完成紀錄' };
+  }
+  if (pendingCount > 0) {
+    return { completed: false, reason: '報修系統仍有尚未結案的維修單' };
+  }
+  return {
+    completed: true,
+    signature: `${completedCount}|${latestMarker}`,
+  };
 }
 
 /**

@@ -216,7 +216,8 @@
       // ==========================================
       // ★★★ 設定區：請填入您的 GAS 部署網址 ★★★
       // ==========================================
-      const GAS_API_URL = "https://script.google.com/macros/s/AKfycbx1nbtXm-RphN_o_lN6cXnome7TQztFlM8kau8aZRG4wofNmisyz9Ui34XbCRwI6Wus_g/exec"; 
+      const GAS_API_URL = "https://script.google.com/macros/s/AKfycbx1nbtXm-RphN_o_lN6cXnome7TQztFlM8kau8aZRG4wofNmisyz9Ui34XbCRwI6Wus_g/exec";
+      const TABLET_DASHBOARD_API = "https://script.google.com/macros/s/AKfycbyc3bZR6ckFHinD11MpZ1oe8G-X7U4T6jcMhQK52wIfEa4PrjWapAZ1PHrjQjBZCtr7/exec"; 
       // ==========================================
 
       let currentRole = 'student';
@@ -460,8 +461,26 @@
           }
         });
         if(res){
+          const matchedTablet = String(item.desc || '').match(/\[平板報修\][\s\S]*?設備ID：\s*([^｜|\n\r]+)/);
+          const repairedTabletId = matchedTablet ? matchedTablet[1].trim() : '';
           updateLocalView(index, targetSt, res[0], res[1]);
           callApi('updateStatus', { rowIndex: item.rowIndex, status: targetSt, password: adminPwd, summary: res[0], handler: res[1] }, 'POST')
+            .then(() => {
+              if (targetSt === '已完成' && repairedTabletId) {
+                fetch(TABLET_DASHBOARD_API, {
+                  method: 'POST',
+                  body: JSON.stringify({ action: 'syncRepairCompleted', tabletId: repairedTabletId })
+                })
+                  .then(r => r.json())
+                  .then(syncRes => {
+                    if (syncRes && syncRes.status === 'success' && syncRes.updated) {
+                      Swal.mixin({ toast: true, position: 'top', showConfirmButton: false, timer: 2200 })
+                        .fire({ icon: 'success', title: `已同步將平板 ${repairedTabletId} 恢復為「正常」` });
+                    }
+                  })
+                  .catch(() => {});
+              }
+            })
             .catch(e => { Swal.fire('同步失敗', '資料寫入失敗', 'error'); loadRepairs(); });
         }
       }
