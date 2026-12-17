@@ -1,4 +1,4 @@
-import { useState, useMemo, type ReactNode } from "react";
+import { useState, useMemo, useRef, useEffect, useCallback, type ReactNode } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -15,8 +15,22 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, LayoutGrid, ArrowUpDown, ArrowUp, ArrowDown, X, ChevronDown } from "lucide-react";
-import type { ColDef, SheetRow } from "@/types";
+import {
+  Search,
+  LayoutGrid,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  X,
+  ChevronDown,
+  ArrowLeft,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+} from "lucide-react";
+import type { ColDef, SheetRow, TableViewState } from "@/types";
 import { formatKeyId, isBorrowedStatus, isIssueStatus } from "@/lib/utils";
 
 interface DataTableProps {
@@ -29,7 +43,22 @@ interface DataTableProps {
   headerAction?: ReactNode;
   rowActionsLabel?: string;
   renderRowActions?: (row: SheetRow) => ReactNode;
+  viewState?: TableViewState;
+  onViewStateChange?: (next: TableViewState) => void;
+  backAction?: { label: string; onClick: () => void } | null;
+  linkColumn?: {
+    key: string;
+    title?: string;
+    onClick: (value: string, row: SheetRow) => void;
+  };
 }
+
+const PAGE_SIZE_OPTIONS = [
+  { value: 25, label: "25" },
+  { value: 50, label: "50" },
+  { value: 100, label: "100" },
+  { value: 0, label: "全部" },
+] as const;
 
 export default function DataTable({
   title,
@@ -41,22 +70,62 @@ export default function DataTable({
   headerAction,
   rowActionsLabel = "操作",
   renderRowActions,
+  viewState,
+  onViewStateChange,
+  backAction,
+  linkColumn,
 }: DataTableProps) {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [filters, setFilters] = useState<Record<string, string[]>>({});
-  const [sortConfig, setSortConfig] = useState<{ key: string; direction: "asc" | "desc" } | null>(null);
+  const [internalViewState, setInternalViewState] = useState<TableViewState>({
+    searchTerm: "",
+    filters: {},
+    sortConfig: null,
+    page: 1,
+  });
+
+  const activeState = viewState ?? internalViewState;
+  const { searchTerm, filters, sortConfig, page } = activeState;
+
+  const updateViewState = useCallback(
+    (updater: (prev: TableViewState) => TableViewState) => {
+      if (onViewStateChange && viewState) {
+        onViewStateChange(updater(viewState));
+      } else {
+        setInternalViewState(updater);
+      }
+    },
+    [onViewStateChange, viewState]
+  );
+
+  const [pageSize, setPageSize] = useState<number>(50);
   const [visibleColumns, setVisibleColumns] = useState<Record<string, boolean>>(() =>
     allColumns.reduce((acc, c) => ({ ...acc, [c.key]: c.defaultVisible }), {})
   );
+
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const topScrollRef = useRef<HTMLDivElement | null>(null);
+  const syncingScrollRef = useRef<"main" | "top" | null>(null);
+  const [scrollInfo, setScrollInfo] = useState({
+    overflowX: false,
+    scrollWidth: 0,
+    canScrollLeft: false,
+    canScrollRight: false,
+  });
 
   const toggleColumn = (k: string) => setVisibleColumns((p) => ({ ...p, [k]: !p[k] }));
   const toggleAll = (v: boolean) =>
     setVisibleColumns(allColumns.reduce((a, c) => ({ ...a, [c.key]: v }), {}));
 
   const handleSort = (key: string) =>
-    setSortConfig((p) =>
-      p?.key === key ? (p.direction === "asc" ? { key, direction: "desc" } : null) : { key, direction: "asc" }
-    );
+    updateViewState((p) => ({
+      ...p,
+      page: 1,
+      sortConfig:
+        p.sortConfig?.key === key
+          ? p.sortConfig.direction === "asc"
+            ? { key, direction: "desc" }
+            : null
+          : { key, direction: "asc" },
+    }));
 
   const processed = useMemo(() => {
     let r = [...data];
@@ -89,22 +158,131 @@ export default function DataTable({
     return r;
   }, [data, searchTerm, filters, sortConfig, allColumns]);
 
+  const totalPages =
+    pageSize === 0 ? 1 : Math.max(1, Math.ceil(processed.length / pageSize));
+  const safePage = Math.min(Math.max(page, 1), totalPages);
+  const startIndex = pageSize === 0 ? 0 : (safePage - 1) * pageSize;
+  const pagedRows = useMemo(
+    () =>
+      pageSize === 0
+        ? processed
+        : processed.slice(startIndex, startIndex + pageSize),
+    [processed, pageSize, startIndex]
+  );
+
+  // 監測容器寬度與表格內容寬度，決定是否顯示頂部同步橫向捲軸
+  const measureHorizontalScroll = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const sw = el.scrollWidth;
+    const cw = el.clientWidth;
+    const sl = el.scrollLeft;
+    const overflowX = sw > cw + 2;
+    const canScrollLeft = sl > 2;
+    const canScrollRight = sl + cw < sw - 2;
+    setScrollInfo((prev) =>
+      prev.overflowX === overflowX &&
+      prev.scrollWidth === sw &&
+      prev.canScrollLeft === canScrollLeft &&
+      prev.canScrollRight === canScrollRight
+        ? prev
+        : { overflowX, scrollWidth: sw, canScrollLeft, canScrollRight }
+    );
+    if (topScrollRef.current && topScrollRef.current.scrollLeft !== sl) {
+      topScrollRef.current.scrollLeft = sl;
+    }
+  }, []);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const raf = requestAnimationFrame(measureHorizontalScroll);
+    const observer = new ResizeObserver(measureHorizontalScroll);
+    observer.observe(el);
+    if (el.firstElementChild) {
+      observer.observe(el.firstElementChild);
+    }
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+    };
+  }, [measureHorizontalScroll, pagedRows.length, visibleColumns, loading]);
+
+  const handleMainScroll = () => {
+    const main = scrollContainerRef.current;
+    if (!main) return;
+    if (syncingScrollRef.current === "top") {
+      syncingScrollRef.current = null;
+      return;
+    }
+    if (topScrollRef.current) {
+      syncingScrollRef.current = "main";
+      topScrollRef.current.scrollLeft = main.scrollLeft;
+    }
+    measureHorizontalScroll();
+  };
+
+  const handleTopScroll = () => {
+    const top = topScrollRef.current;
+    const main = scrollContainerRef.current;
+    if (!top || !main) return;
+    if (syncingScrollRef.current === "main") {
+      syncingScrollRef.current = null;
+      return;
+    }
+    syncingScrollRef.current = "top";
+    main.scrollLeft = top.scrollLeft;
+    measureHorizontalScroll();
+  };
+
+  const scrollHorizontalBy = (delta: number) => {
+    scrollContainerRef.current?.scrollBy({ left: delta, behavior: "smooth" });
+  };
+
+  const handleMainWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    const main = scrollContainerRef.current;
+    if (!main || !scrollInfo.overflowX) return;
+    // Windows 桌面滑鼠按住 Shift + 滾輪直接橫向捲動
+    if (e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      main.scrollLeft += e.deltaY;
+    }
+  };
+
+  const handleTopWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    const main = scrollContainerRef.current;
+    if (!main || !scrollInfo.overflowX) return;
+    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (delta !== 0) {
+      e.preventDefault();
+      main.scrollLeft += delta;
+    }
+  };
+
   const clearFilters = () => {
-    setFilters({});
-    setSearchTerm("");
-    setSortConfig(null);
+    updateViewState(() => ({
+      searchTerm: "",
+      filters: {},
+      sortConfig: null,
+      page: 1,
+    }));
   };
 
   const removeSingleFilter = (key: string, val?: string) => {
-    setFilters((p) => {
+    updateViewState((p) => {
       if (!val) {
-        const next = { ...p };
+        const next = { ...p.filters };
         delete next[key];
-        return next;
+        return { ...p, filters: next, page: 1 };
       }
-      const updated = (p[key] || []).filter((item) => item !== val);
-      return { ...p, [key]: updated };
+      const updated = (p.filters[key] || []).filter((item) => item !== val);
+      return { ...p, filters: { ...p.filters, [key]: updated }, page: 1 };
     });
+  };
+
+  const goToPage = (nextPage: number) => {
+    const clamped = Math.min(Math.max(nextPage, 1), totalPages);
+    updateViewState((p) => ({ ...p, page: clamped }));
+    scrollContainerRef.current?.scrollTo({ top: 0 });
   };
 
   const hasFilter =
@@ -118,21 +296,33 @@ export default function DataTable({
     const good = processed.filter((d) =>
       ["在庫", "可借用", "正常", "正常使用"].some((s) => String(d[statusKey] || "").includes(s))
     ).length;
-    const inUse = processed.filter((d) =>
-      ["借出", "借出中", "出借", "外借"].some((s) => String(d[statusKey] || "").includes(s))
-    ).length;
-    const bad = processed.filter((d) =>
-      ["維修", "報廢", "損壞", "故障", "缺機"].some((s) => String(d[statusKey] || "").includes(s))
-    ).length;
+    const inUse = processed.filter((d) => isBorrowedStatus(d[statusKey])).length;
+    const bad = processed.filter((d) => isIssueStatus(d[statusKey])).length;
     return { total, good, inUse, bad };
   }, [processed, statusKey]);
+
+  const visibleColCount =
+    allColumns.filter((c) => visibleColumns[c.key]).length +
+    (renderRowActions ? 1 : 0);
 
   return (
     <Card className="overflow-hidden flex flex-col flex-1 min-h-0">
       <CardHeader className="p-3 sm:pb-3 sm:p-5 border-b border-white/60 shrink-0">
         <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-2.5 sm:gap-3">
-          {/* 左側標題與篩選結果標籤 */}
+          {/* 左側：返回上一頁（若為跨頁跳轉進入）、標題與篩選結果標籤 */}
           <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            {backAction && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 px-2.5 text-xs rounded-xl bg-blue-50/90 hover:bg-blue-100 border-blue-300 text-blue-800 font-semibold shadow-sm"
+                onClick={backAction.onClick}
+              >
+                <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+                回到上一頁（{backAction.label}）
+              </Button>
+            )}
             <CardTitle className="text-sm sm:text-base font-bold text-slate-800">{title}</CardTitle>
             <Badge variant="outline" className="text-xs font-normal bg-slate-50 text-slate-700 border-slate-200">
               篩選結果：{filteredStats.total} / {data.length} 筆
@@ -188,13 +378,20 @@ export default function DataTable({
                 placeholder="搜尋關鍵字..."
                 className="pl-8 h-8 text-xs bg-slate-50 border-slate-200 focus:bg-white transition-colors"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) =>
+                  updateViewState((p) => ({
+                    ...p,
+                    searchTerm: e.target.value,
+                    page: 1,
+                  }))
+                }
               />
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8 text-xs flex items-center gap-1.5 border-slate-200 px-2 sm:px-3">
-                  <LayoutGrid className="w-3.5 h-3.5" /> 欄位設定
+                <Button variant="outline" size="sm" className="h-8 text-xs flex items-center gap-1.5 border-slate-200 shrink-0">
+                  <LayoutGrid className="w-3.5 h-3.5 text-slate-500" />
+                  <span className="hidden sm:inline">顯示欄位</span> ({allColumns.filter((c) => visibleColumns[c.key]).length})
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56 max-h-[400px] overflow-y-auto">
@@ -240,13 +437,57 @@ export default function DataTable({
         </div>
       </CardHeader>
 
-      <CardContent className="p-0 flex-1 min-h-0 relative overflow-auto">
-        {/* 手機/平板滑動提示 */}
-        <div className="lg:hidden px-3 py-1 bg-slate-50 border-b border-slate-200 text-xs text-slate-500 flex items-center justify-between shrink-0 select-none">
-          <span>↔ 左右滑動檢視更多欄位</span>
-          <span className="text-slate-400">共 {filteredStats.total} 筆</span>
+      {/* 頂部同步橫向捲動控制列（桌面 / 手機於欄位超出寬度時顯示） */}
+      {scrollInfo.overflowX && (
+        <div className="px-3 py-1.5 bg-slate-50/90 border-b border-slate-200/80 flex items-center gap-2 shrink-0 select-none">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            disabled={!scrollInfo.canScrollLeft}
+            onClick={() => scrollHorizontalBy(-280)}
+            title="向左捲動欄位"
+            className="h-6 w-6 rounded-md border-slate-200 bg-white shrink-0"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </Button>
+          <div
+            ref={topScrollRef}
+            onScroll={handleTopScroll}
+            onWheel={handleTopWheel}
+            title="拖曳此橫向捲軸，或於表格中按住 Shift + 滾輪左右捲動"
+            className="flex-1 overflow-x-auto table-scroll-bar"
+          >
+            <div style={{ width: scrollInfo.scrollWidth, height: 1 }} />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            disabled={!scrollInfo.canScrollRight}
+            onClick={() => scrollHorizontalBy(280)}
+            title="向右捲動欄位"
+            className="h-6 w-6 rounded-md border-slate-200 bg-white shrink-0"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Button>
+          <span className="hidden md:inline text-[11px] text-slate-500 whitespace-nowrap">
+            Shift+滾輪或拖曳捲軸左右看更多欄位
+          </span>
+          <span className="md:hidden text-[11px] text-slate-500 whitespace-nowrap">
+            ↔ 左右滑動
+          </span>
         </div>
-        <Table className="min-w-max border-collapse">
+      )}
+
+      {/* 單一外層雙向捲動容器，避免巢狀 overflow-auto 導致表頭無法黏住與底端捲軸被推到底 */}
+      <CardContent
+        ref={scrollContainerRef}
+        onScroll={handleMainScroll}
+        onWheel={handleMainWheel}
+        className="p-0 flex-1 min-h-0 relative overflow-auto table-scroll-bar"
+      >
+        <Table wrapperClassName="overflow-visible" className="min-w-max border-collapse">
           <TableHeader className="bg-slate-50 sticky top-0 z-20 shadow-[0_1px_0_0_#e2e8f0]">
             <TableRow className="hover:bg-slate-50 border-b border-slate-200">
               {renderRowActions && (
@@ -324,7 +565,11 @@ export default function DataTable({
                                       <button
                                         type="button"
                                         onClick={() =>
-                                          setFilters((p) => ({ ...p, [c.key]: [] }))
+                                          updateViewState((p) => ({
+                                            ...p,
+                                            filters: { ...p.filters, [c.key]: [] },
+                                            page: 1,
+                                          }))
                                         }
                                         className="text-rose-600 hover:underline"
                                       >
@@ -334,12 +579,16 @@ export default function DataTable({
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        setFilters((p) => ({
+                                        updateViewState((p) => ({
                                           ...p,
-                                          [c.key]:
-                                            selected.length === allOptions.length
-                                              ? []
-                                              : [...allOptions],
+                                          filters: {
+                                            ...p.filters,
+                                            [c.key]:
+                                              selected.length === allOptions.length
+                                                ? []
+                                                : [...allOptions],
+                                          },
+                                          page: 1,
                                         }))
                                       }
                                       className="text-blue-600 hover:underline"
@@ -365,12 +614,16 @@ export default function DataTable({
                                         <Checkbox
                                           checked={checked}
                                           onCheckedChange={(val) => {
-                                            setFilters((prev) => {
-                                              const cur = prev[c.key] || [];
+                                            updateViewState((prev) => {
+                                              const cur = prev.filters[c.key] || [];
                                               const next = val
                                                 ? [...cur, opt]
                                                 : cur.filter((x) => x !== opt);
-                                              return { ...prev, [c.key]: next };
+                                              return {
+                                                ...prev,
+                                                filters: { ...prev.filters, [c.key]: next },
+                                                page: 1,
+                                              };
                                             });
                                           }}
                                         />
@@ -408,20 +661,17 @@ export default function DataTable({
                   )}
                 </TableRow>
               ))
-            ) : processed.length === 0 && !loading && !error ? (
+            ) : pagedRows.length === 0 && !loading && !error ? (
               <TableRow>
                 <TableCell
-                  colSpan={
-                    allColumns.filter((c) => visibleColumns[c.key]).length +
-                    (renderRowActions ? 1 : 0)
-                  }
+                  colSpan={visibleColCount}
                   className="text-center py-20 text-slate-400 text-sm"
                 >
                   未找到符合篩選條件的資料。
                 </TableCell>
               </TableRow>
             ) : (
-              processed.map((row, i) => {
+              pagedRows.map((row, i) => {
                 const rowStatusVal = String(row[statusKey] ?? "").trim();
                 const hasSingleLoan = String(row["單機外借"] ?? "").trim() !== "";
                 const hasSpecialNote =
@@ -433,7 +683,7 @@ export default function DataTable({
 
                 return (
                 <TableRow
-                  key={row._rowId || `${row["設備ID"] || row["平板車ID編號"] || "row"}_${row["平板車ID"] || ""}_${i}`}
+                  key={row._rowId || `${row["設備ID"] || row["平板車ID編號"] || "row"}_${row["平板車ID"] || ""}_${startIndex + i}`}
                   className={`transition-colors border-b text-xs ${
                     isRowIssue
                       ? "bg-rose-100/80 hover:bg-rose-200/75 border-rose-200 text-rose-950 font-medium"
@@ -454,6 +704,24 @@ export default function DataTable({
                         ? (row["特殊記事"] ?? row["記事"] ?? "")
                         : (row[c.key] ?? "")
                     ).trim();
+
+                    // 可點擊跳轉連結欄位（以藍色底線膠囊明顯提示有連結）
+                    if (linkColumn && c.key === linkColumn.key && val) {
+                      return (
+                        <TableCell key={c.key} className="whitespace-nowrap py-2">
+                          <button
+                            type="button"
+                            onClick={() => linkColumn.onClick(val, row)}
+                            title={linkColumn.title || `點擊前往查看 ${val}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono font-semibold text-blue-700 bg-blue-50/95 hover:bg-blue-100 hover:text-blue-900 border border-blue-300 underline decoration-blue-400 underline-offset-2 transition-colors cursor-pointer shadow-[0_1px_2px_rgba(37,99,235,0.08)]"
+                          >
+                            <span>{val}</span>
+                            <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-blue-600" />
+                          </button>
+                        </TableCell>
+                      );
+                    }
+
                     if (c.key === "特殊記事") {
                       return (
                         <TableCell key={c.key} className="py-2.5 max-w-[260px]">
@@ -544,6 +812,94 @@ export default function DataTable({
           </TableBody>
         </Table>
       </CardContent>
+
+      {/* 分頁與顯示筆數控制列（減少長清單捲動負擔） */}
+      {processed.length > 0 && (
+        <div className="px-3 sm:px-5 py-2 border-t border-white/60 bg-white/55 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 shrink-0 select-none">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>
+              顯示第{" "}
+              <span className="font-semibold text-slate-800">
+                {startIndex + 1}–{Math.min(startIndex + pagedRows.length, processed.length)}
+              </span>{" "}
+              筆（共 <span className="font-semibold text-slate-800">{processed.length}</span> 筆）
+            </span>
+            <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100/90 p-0.5">
+              <span className="px-1.5 text-[11px] text-slate-500">每頁</span>
+              {PAGE_SIZE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    setPageSize(opt.value);
+                    updateViewState((p) => ({ ...p, page: 1 }));
+                    scrollContainerRef.current?.scrollTo({ top: 0 });
+                  }}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
+                    pageSize === opt.value
+                      ? "bg-white text-slate-900 shadow-sm font-semibold"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {pageSize !== 0 && totalPages > 1 && (
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-lg bg-white"
+                disabled={safePage <= 1}
+                onClick={() => goToPage(1)}
+                title="第一頁"
+              >
+                <ChevronsLeft className="w-3.5 h-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-lg bg-white"
+                disabled={safePage <= 1}
+                onClick={() => goToPage(safePage - 1)}
+                title="上一頁"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </Button>
+              <span className="px-2 font-mono text-xs text-slate-700">
+                {safePage} / {totalPages}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-lg bg-white"
+                disabled={safePage >= totalPages}
+                onClick={() => goToPage(safePage + 1)}
+                title="下一頁"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 rounded-lg bg-white"
+                disabled={safePage >= totalPages}
+                onClick={() => goToPage(totalPages)}
+                title="最後一頁"
+              >
+                <ChevronsRight className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
     </Card>
   );
 }
