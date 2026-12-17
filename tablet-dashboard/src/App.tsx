@@ -1,10 +1,18 @@
 import { useState, useEffect, useCallback } from "react";
-import { API_URL, TABLET_SHEET, CART_SHEET, LOG_SHEET } from "./config";
-import { tabletColumns, cartColumns, MENU_ITEMS, type SignLogRecord } from "./types";
+import { API_URL, TABLET_SHEET, CART_SHEET, LOG_SHEET, SINGLE_LOG_SHEET } from "./config";
+import {
+  tabletColumns,
+  cartColumns,
+  MENU_ITEMS,
+  type SignLogRecord,
+  type SingleBorrowRecord,
+  type SheetRow,
+} from "./types";
 import DashboardView from "./components/DashboardView";
 import DataTable from "./components/DataTable";
 import ClassroomView from "./components/ClassroomView";
 import CartSignView from "./components/CartSignView";
+import SingleBorrowView from "./components/SingleBorrowView";
 import FontSizeSwitcher from "./components/FontSizeSwitcher";
 import { applyFontSize, getSavedFontSize } from "./lib/utils";
 import { Button } from "@/components/ui/button";
@@ -26,17 +34,28 @@ import {
 
 export default function App() {
   const initialQuery = new URLSearchParams(window.location.search);
-  const initialIsSignMode = initialQuery.get("mode") === "sign";
+  const initialMode = initialQuery.get("mode");
+  const initialIsSignMode = initialMode === "sign" || initialMode === "single";
   const initialCartParam = initialQuery.get("cart") || "";
+  const initialTabletParam = initialQuery.get("tablet") || "";
 
   const [activeTab, setActiveTab] = useState(initialIsSignMode ? "classrooms" : "dashboard");
   const [signingCartId, setSigningCartId] = useState<string | null>(
-    initialIsSignMode ? initialCartParam : null
+    initialMode === "sign" ? initialCartParam : null
+  );
+  const [singleBorrowTarget, setSingleBorrowTarget] = useState<{
+    cartId: string;
+    tabletId?: string;
+  } | null>(
+    initialMode === "single"
+      ? { cartId: initialCartParam, tabletId: initialTabletParam }
+      : null
   );
   const [isStandaloneSign, setIsStandaloneSign] = useState(initialIsSignMode);
-  const [tabletData, setTabletData] = useState<any[]>([]);
-  const [cartData, setCartData] = useState<any[]>([]);
+  const [tabletData, setTabletData] = useState<SheetRow[]>([]);
+  const [cartData, setCartData] = useState<SheetRow[]>([]);
   const [logData, setLogData] = useState<SignLogRecord[]>([]);
+  const [singleLogData, setSingleLogData] = useState<SingleBorrowRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string>("");
@@ -46,7 +65,7 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const fetchSheet = async (sheetName: string) => {
+      const fetchSheet = async (sheetName: string): Promise<SheetRow[]> => {
         const res = await fetch(
           `${API_URL}?sheetName=${encodeURIComponent(sheetName)}`
         );
@@ -55,38 +74,64 @@ export default function App() {
         if (json.status !== "success") {
           throw new Error(json.message || `${sheetName} 讀取失敗`);
         }
-        return json.data || [];
+        return (json.data || []) as SheetRow[];
       };
 
-      const [tablets, carts, logs] = await Promise.all([
+      const [tablets, carts, logs, singleLogs] = await Promise.all([
         fetchSheet(TABLET_SHEET),
         fetchSheet(CART_SHEET),
-        fetchSheet(LOG_SHEET).catch(() => []),
+        fetchSheet(LOG_SHEET).catch(() => [] as SheetRow[]),
+        fetchSheet(SINGLE_LOG_SHEET).catch(() => [] as SheetRow[]),
       ]);
 
       // 排除無設備ID或空白的列，並賦予唯一識別碼避免 React Key 碰撞
-      const cleanTablets = tablets
-        .filter((r: any) => String(r["設備ID"] || "").trim() !== "")
-        .map((r: any, idx: number) => ({
+      const cleanTablets: SheetRow[] = tablets
+        .filter((r) => String(r["設備ID"] || "").trim() !== "")
+        .map((r, idx) => ({
           ...r,
           _rowId: `tablet_${r["設備ID"]}_${r["平板車ID"] || "none"}_${idx}`,
         }));
-      const cleanCarts = carts
-        .filter((r: any) => String(r["平板車ID編號"] || "").trim() !== "")
-        .map((r: any, idx: number) => ({
-          ...r,
-          _rowId: `cart_${r["平板車ID編號"]}_${idx}`,
-        }));
-      const cleanLogs: SignLogRecord[] = logs
-        .filter((r: any) => String(r["紀錄ID"] || "").trim() !== "")
-        .map((r: any, idx: number) => ({
+
+      const borrowedByCart: Record<string, number> = {};
+      cleanTablets.forEach((t) => {
+        const st = String(t["設備狀態"] || "");
+        if (st.includes("外借") || st.includes("借出")) {
+          const cid = String(t["平板車ID"] || "").trim();
+          if (cid) borrowedByCart[cid] = (borrowedByCart[cid] || 0) + 1;
+        }
+      });
+
+      const cleanCarts: SheetRow[] = carts
+        .filter((r) => String(r["平板車ID編號"] || "").trim() !== "")
+        .map((r, idx) => {
+          const cid = String(r["平板車ID編號"] || "").trim();
+          const liveLoan = borrowedByCart[cid] || 0;
+          const sheetLoan = String(r["單機外借"] || "").trim();
+          return {
+            ...r,
+            單機外借: sheetLoan || (liveLoan > 0 ? `外借中 ${liveLoan} 台` : ""),
+            _rowId: `cart_${cid}_${idx}`,
+          };
+        });
+      const cleanLogs: SignLogRecord[] = (logs as unknown as SignLogRecord[])
+        .filter((r) => String(r["紀錄ID"] || "").trim() !== "")
+        .map((r, idx) => ({
           ...r,
           _rowId: `log_${r["紀錄ID"]}_${idx}`,
+        }));
+      const cleanSingleLogs: SingleBorrowRecord[] = (
+        singleLogs as unknown as SingleBorrowRecord[]
+      )
+        .filter((r) => String(r["紀錄ID"] || "").trim() !== "")
+        .map((r, idx) => ({
+          ...r,
+          _rowId: `single_${r["紀錄ID"]}_${idx}`,
         }));
 
       setTabletData(cleanTablets);
       setCartData(cleanCarts);
       setLogData(cleanLogs);
+      setSingleLogData(cleanSingleLogs);
       const now = new Date();
       setLastUpdated(
         `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}/${String(
@@ -95,8 +140,8 @@ export default function App() {
           now.getMinutes()
         ).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`
       );
-    } catch (e: any) {
-      setError(e.message || "讀取試算表資料時發生錯誤");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "讀取試算表資料時發生錯誤");
     } finally {
       setLoading(false);
     }
@@ -174,6 +219,7 @@ export default function App() {
               onClick={() => {
                 setActiveTab(item.id);
                 setSigningCartId(null);
+                setSingleBorrowTarget(null);
                 onItemClick?.();
               }}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all group ${
@@ -257,6 +303,7 @@ export default function App() {
 
   const exitSignMode = () => {
     setSigningCartId(null);
+    setSingleBorrowTarget(null);
     if (isStandaloneSign) {
       setIsStandaloneSign(false);
       window.history.replaceState({}, "", window.location.pathname);
@@ -264,23 +311,60 @@ export default function App() {
     setActiveTab("classrooms");
   };
 
-  // 若為掃 QR Code 進入的獨立簽領模式，直接顯示乾淨的手機友善簽領畫面
-  if (isStandaloneSign && signingCartId !== null) {
+  const openSingleBorrow = (cartId = "", tabletId = "") => {
+    setSigningCartId(null);
+    setSingleBorrowTarget({ cartId, tabletId });
+    setActiveTab("classrooms");
+  };
+
+  // 若為掃 QR Code 進入的獨立簽領 / 單機借還模式，直接顯示乾淨的手機友善畫面
+  if (isStandaloneSign && (signingCartId !== null || singleBorrowTarget !== null)) {
     return (
       <div className="min-h-[100dvh] ios-mesh-bg px-3 py-4 sm:p-6">
         <div className="max-w-xl mx-auto mb-3 flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-slate-600">字級大小設定</span>
           <FontSizeSwitcher />
         </div>
-        <CartSignView
-          initialCartId={signingCartId}
-          cartData={cartData}
-          tabletData={tabletData}
-          loading={loading}
-          isStandalone={true}
-          onBack={exitSignMode}
-          onSigned={fetchData}
-        />
+        {singleBorrowTarget !== null ? (
+          <SingleBorrowView
+            initialCartId={singleBorrowTarget.cartId}
+            initialTabletId={singleBorrowTarget.tabletId}
+            cartData={cartData}
+            tabletData={tabletData}
+            loading={loading}
+            isStandalone={true}
+            onBack={exitSignMode}
+            onSwitchToCart={(cid) => {
+              setSingleBorrowTarget(null);
+              setSigningCartId(cid);
+              window.history.replaceState(
+                {},
+                "",
+                `${window.location.pathname}?mode=sign&cart=${encodeURIComponent(cid)}`
+              );
+            }}
+            onSigned={fetchData}
+          />
+        ) : (
+          <CartSignView
+            initialCartId={signingCartId || ""}
+            cartData={cartData}
+            tabletData={tabletData}
+            loading={loading}
+            isStandalone={true}
+            onBack={exitSignMode}
+            onSwitchToSingle={(cid) => {
+              setSigningCartId(null);
+              setSingleBorrowTarget({ cartId: cid });
+              window.history.replaceState(
+                {},
+                "",
+                `${window.location.pathname}?mode=single&cart=${encodeURIComponent(cid)}`
+              );
+            }}
+            onSigned={fetchData}
+          />
+        )}
       </div>
     );
   }
@@ -412,6 +496,17 @@ export default function App() {
               loading={loading}
               error={error}
               statusKey="設備狀態"
+              headerAction={
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-8 text-xs bg-amber-500 hover:bg-amber-600 text-white"
+                  onClick={() => openSingleBorrow()}
+                >
+                  <Tablet className="w-3.5 h-3.5 mr-1.5" />
+                  單機借還簽名
+                </Button>
+              }
             />
           )}
 
@@ -423,11 +518,37 @@ export default function App() {
               loading={loading}
               error={error}
               statusKey="狀態"
+              headerAction={
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-8 text-xs bg-amber-500 hover:bg-amber-600 text-white"
+                  onClick={() => openSingleBorrow()}
+                >
+                  <Tablet className="w-3.5 h-3.5 mr-1.5" />
+                  單機借還簽名
+                </Button>
+              }
             />
           )}
 
           {activeTab === "classrooms" &&
-            (signingCartId !== null ? (
+            (singleBorrowTarget !== null ? (
+              <SingleBorrowView
+                initialCartId={singleBorrowTarget.cartId}
+                initialTabletId={singleBorrowTarget.tabletId}
+                cartData={cartData}
+                tabletData={tabletData}
+                loading={loading}
+                isStandalone={false}
+                onBack={exitSignMode}
+                onSwitchToCart={(cid) => {
+                  setSingleBorrowTarget(null);
+                  setSigningCartId(cid);
+                }}
+                onSigned={fetchData}
+              />
+            ) : signingCartId !== null ? (
               <CartSignView
                 initialCartId={signingCartId}
                 cartData={cartData}
@@ -435,6 +556,7 @@ export default function App() {
                 loading={loading}
                 isStandalone={false}
                 onBack={exitSignMode}
+                onSwitchToSingle={(cid) => openSingleBorrow(cid)}
                 onSigned={fetchData}
               />
             ) : (
@@ -442,8 +564,15 @@ export default function App() {
                 cartData={cartData}
                 tabletData={tabletData}
                 logData={logData}
+                singleLogData={singleLogData}
                 loading={loading}
-                onStartSign={(cartId) => setSigningCartId(cartId)}
+                onStartSign={(cartId) => {
+                  setSingleBorrowTarget(null);
+                  setSigningCartId(cartId);
+                }}
+                onStartSingleBorrow={(cartId, tabletId) =>
+                  openSingleBorrow(cartId || "", tabletId || "")
+                }
               />
             ))}
         </div>

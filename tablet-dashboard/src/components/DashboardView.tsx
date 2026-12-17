@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { SheetRow } from "@/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -16,8 +17,8 @@ import {
 } from "lucide-react";
 
 interface DashboardViewProps {
-  tabletData: any[];
-  cartData: any[];
+  tabletData: SheetRow[];
+  cartData: SheetRow[];
   loading: boolean;
   onNavigate: (pageId: string) => void;
 }
@@ -35,7 +36,7 @@ export default function DashboardView({
       ["在庫", "可借用", "正常"].some((s) => String(d["設備狀態"] || "").includes(s))
     ).length;
     const inUse = tabletData.filter((d) =>
-      ["借出", "借出中", "出借"].some((s) => String(d["設備狀態"] || "").includes(s))
+      ["借出", "借出中", "出借", "外借"].some((s) => String(d["設備狀態"] || "").includes(s))
     ).length;
     const repairing = tabletData.filter((d) =>
       ["維修", "報廢", "損壞", "故障"].some((s) => String(d["設備狀態"] || "").includes(s))
@@ -280,14 +281,32 @@ export default function DashboardView({
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pr-1">
-                {cartData.slice(0, 10).map((cart, idx) => (
+                {cartData.slice(0, 10).map((cart, idx) => {
+                  const cid = String(cart["平板車ID編號"] || "");
+                  const singleLoanCount = tabletData.filter(
+                    (t) =>
+                      String(t["平板車ID"] || "").trim() === cid.trim() &&
+                      (String(t["設備狀態"] || "").includes("外借") ||
+                        String(t["設備狀態"] || "").includes("借出"))
+                  ).length;
+
+                  return (
                   <div
                     key={idx}
-                    className="p-2.5 rounded-xl ios-glass-subtle hover:bg-white/75 transition-colors flex items-center justify-between"
+                    className={`p-2.5 rounded-xl transition-colors flex items-center justify-between ${
+                      singleLoanCount > 0
+                        ? "bg-amber-100/80 border border-amber-300/80 hover:bg-amber-100"
+                        : "ios-glass-subtle hover:bg-white/75"
+                    }`}
                   >
                     <div>
-                      <div className="font-semibold text-xs text-slate-800">
-                        {cart["平板車ID編號"] || `車輛 #${idx + 1}`}
+                      <div className="font-semibold text-xs text-slate-800 flex items-center gap-1.5">
+                        <span>{cid || `車輛 #${idx + 1}`}</span>
+                        {singleLoanCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-xs font-bold">
+                            外借 {singleLoanCount}
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs text-slate-500 mt-0.5">
                         {cart["所在位置"] ? `${cart["所在位置"]}${cart["位置編號"] ? ` (${cart["位置編號"]})` : ""}` : "未指定位置"}
@@ -302,7 +321,8 @@ export default function DashboardView({
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </CardContent>

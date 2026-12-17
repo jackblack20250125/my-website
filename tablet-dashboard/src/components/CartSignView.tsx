@@ -90,6 +90,7 @@ interface CartSignViewProps {
   loading: boolean;
   isStandalone: boolean;
   onBack?: () => void;
+  onSwitchToSingle?: (cartId: string) => void;
   onSigned: () => Promise<void> | void;
 }
 
@@ -133,6 +134,7 @@ export default function CartSignView({
   loading,
   isStandalone,
   onBack,
+  onSwitchToSingle,
   onSigned,
 }: CartSignViewProps) {
   const [selectedCartId, setSelectedCartId] = useState(initialCartId);
@@ -596,6 +598,23 @@ export default function CartSignView({
           <ShieldCheck className="w-3.5 h-3.5 mr-1" /> 身分驗證保護
         </Badge>
       </div>
+
+      {onSwitchToSingle && (
+        <div className="rounded-xl ios-glass-subtle px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border border-amber-300/60 bg-amber-50/45">
+          <span className="text-xs sm:text-sm font-medium text-amber-950">
+            只借車內 1～2 台平板（非整車領取）？
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs sm:text-sm rounded-lg bg-amber-500 hover:bg-amber-600 text-white border-0 font-semibold"
+            onClick={() => onSwitchToSingle(selectedCartId)}
+          >
+            切換至單機借還簽名 →
+          </Button>
+        </div>
+      )}
 
       {/* 1. 平板車選擇與設備點交清單 */}
       <Card>
