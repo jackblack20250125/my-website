@@ -23,7 +23,7 @@ export const tabletColumns: ColDef[] = [
   { key: "型號",         label: "型號",         defaultVisible: true,  filterable: true  },
   { key: "作業系統",     label: "作業系統",     defaultVisible: true,  filterable: true  },
   { key: "配備",         label: "配備",         defaultVisible: false, filterable: true  },
-  { key: "設備編號",     label: "設備編號",     defaultVisible: false, filterable: false },
+  { key: "財產編號",     label: "財產編號",     defaultVisible: false, filterable: false },
   { key: "設備序號",     label: "設備序號",     defaultVisible: false, filterable: false },
   { key: "MAC位址",      label: "MAC位址",      defaultVisible: false, filterable: false },
   { key: "平板車ID",     label: "平板車ID",     defaultVisible: true,  filterable: true  },

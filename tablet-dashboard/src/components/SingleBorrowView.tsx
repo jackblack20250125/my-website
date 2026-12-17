@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import SignaturePad from "signature_pad";
 import { API_URL, GOOGLE_CLIENT_ID, ALLOWED_DOMAIN } from "@/config";
 import type { SheetRow } from "@/types";
+import { formatTabletSummary } from "@/lib/utils";
+import TabletMetaBadges from "@/components/TabletMetaBadges";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +32,7 @@ import {
   UserCheck,
   LogOut,
   CalendarClock,
+  Search,
 } from "lucide-react";
 
 interface VerifiedUser {
@@ -70,12 +73,6 @@ function isTabletBorrowed(row: SheetRow): boolean {
   return s.includes("外借") || s.includes("借出");
 }
 
-function formatTabletDisplay(row: SheetRow): string {
-  const slot = String(row["平板位置編號"] || "").trim();
-  const id = String(row["設備ID"] || "").trim();
-  return slot ? `#${slot}` : id;
-}
-
 export default function SingleBorrowView({
   initialCartId = "",
   initialTabletId = "",
@@ -101,6 +98,7 @@ export default function SingleBorrowView({
   const [selectedIds, setSelectedIds] = useState<string[]>(
     initialTabletId ? [initialTabletId] : []
   );
+  const [tabletSearch, setTabletSearch] = useState("");
 
   // Google 登入與驗證
   const gsiBtnRef = useRef<HTMLDivElement | null>(null);
@@ -195,6 +193,22 @@ export default function SingleBorrowView({
     () => cartTablets.filter(isTabletBorrowed).length,
     [cartTablets]
   );
+
+  const filteredCartTablets = useMemo(() => {
+    const q = tabletSearch.trim().toLowerCase();
+    if (!q) return cartTablets;
+    return cartTablets.filter((t) =>
+      [
+        t["設備ID"],
+        t["型號"],
+        t["設備類型"],
+        t["平板位置編號"],
+        t["財產編號"],
+        t["設備序號"],
+        t["外借備註"],
+      ].some((v) => String(v || "").toLowerCase().includes(q))
+    );
+  }, [cartTablets, tabletSearch]);
 
   // 切換動作時濾掉不可選的設備（避免借出模式殘留已外借設備，反之亦然）
   useEffect(() => {
@@ -360,7 +374,7 @@ export default function SingleBorrowView({
       });
       const labels = selectedIds.map((id) => {
         const row = cartTablets.find((t) => String(t["設備ID"] || "").trim() === id);
-        return row ? formatTabletDisplay(row) : id;
+        return row ? formatTabletSummary(row) : id;
       });
 
       const res = await fetch(API_URL, {
@@ -435,13 +449,20 @@ export default function SingleBorrowView({
                   {receipt.timestamp}
                 </div>
               </div>
-              <div>
-                <div className="text-xs text-slate-500">所屬平板車 / 設備</div>
-                <div className="font-semibold text-slate-900 mt-0.5">
-                  {receipt.cartId} · {receipt.labels.join("、")}
+              <div className="sm:col-span-2">
+                <div className="text-xs text-slate-500">所屬平板車 / 設備明細（{receipt.cartId}）</div>
+                <div className="flex flex-col gap-1 mt-1">
+                  {receipt.labels.map((label, idx) => (
+                    <div
+                      key={idx}
+                      className="font-mono font-semibold text-slate-900 bg-white/75 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                    >
+                      {label}
+                    </div>
+                  ))}
                 </div>
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <div className="text-xs text-slate-500">使用班級 / 簽領人</div>
                 <div className="font-semibold text-slate-900 mt-0.5">
                   {receipt.classroom} · {receipt.borrowerName}
@@ -582,6 +603,7 @@ export default function SingleBorrowView({
               onValueChange={(v) => {
                 setSelectedCartId(v);
                 setSelectedIds([]);
+                setTabletSearch("");
               }}
               disabled={loading || cartData.length === 0}
             >
@@ -614,7 +636,7 @@ export default function SingleBorrowView({
           )}
 
           {selectedCartId && (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-1 text-xs sm:text-sm text-slate-600">
                 <span>
                   {actionType === "單機借出"
@@ -626,13 +648,43 @@ export default function SingleBorrowView({
                 </span>
               </div>
 
-              <div className="max-h-64 overflow-y-auto divide-y divide-slate-200/70 border border-white/80 rounded-xl bg-white/45">
+              {cartTablets.length > 0 && (
+                <div className="space-y-2">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
+                    <Input
+                      placeholder="搜尋設備ID、位置編號、財產編號、序號..."
+                      className="pl-9 h-10 text-sm bg-white/70 border-white/80 rounded-xl"
+                      value={tabletSearch}
+                      onChange={(e) => setTabletSearch(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span>標籤顏色：</span>
+                    <span className="px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-300/80 font-medium">
+                      位置編號
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-300/80 font-medium">
+                      財產編號
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-300/80 font-medium">
+                      設備序號
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="max-h-80 overflow-y-auto divide-y divide-slate-200/70 border border-white/80 rounded-xl bg-white/45">
                 {cartTablets.length === 0 ? (
                   <div className="p-4 text-center text-sm text-slate-500">
                     此車目前無綁定載具資料
                   </div>
+                ) : filteredCartTablets.length === 0 ? (
+                  <div className="p-4 text-center text-sm text-slate-500">
+                    找不到符合「{tabletSearch}」的設備
+                  </div>
                 ) : (
-                  cartTablets.map((t) => {
+                  filteredCartTablets.map((t) => {
                     const id = String(t["設備ID"] || "").trim();
                     const borrowed = isTabletBorrowed(t);
                     const selectable = actionType === "單機借出" ? !borrowed : borrowed;
@@ -644,7 +696,7 @@ export default function SingleBorrowView({
                         type="button"
                         disabled={!selectable}
                         onClick={() => toggleSelect(id)}
-                        className={`w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left transition-colors ${
+                        className={`w-full px-3 py-2.5 flex items-start justify-between gap-2 text-left transition-colors ${
                           borrowed
                             ? "bg-amber-100/80 text-amber-950"
                             : checked
@@ -652,19 +704,24 @@ export default function SingleBorrowView({
                             : "hover:bg-white/65 text-slate-800"
                         } ${!selectable ? "opacity-65 cursor-not-allowed" : "cursor-pointer"}`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <Checkbox checked={checked} disabled={!selectable} className="h-5 w-5" />
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <Checkbox
+                            checked={checked}
+                            disabled={!selectable}
+                            className="h-5 w-5 mt-0.5 shrink-0"
+                          />
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono font-bold text-base">
-                                {formatTabletDisplay(t)}
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <span className="font-mono font-bold text-base text-slate-900">
+                                {id}
                               </span>
-                              <span className="text-sm text-slate-600 truncate">
+                              <span className="text-sm font-medium text-slate-700 truncate">
                                 {t["型號"] || t["設備類型"] || ""}
                               </span>
                             </div>
+                            <TabletMetaBadges row={t} />
                             {borrowed && t["外借備註"] && (
-                              <div className="text-xs text-amber-800 truncate mt-0.5">
+                              <div className="text-xs text-amber-900 font-medium mt-1 break-all">
                                 {String(t["外借備註"])}
                               </div>
                             )}
@@ -672,7 +729,7 @@ export default function SingleBorrowView({
                         </div>
 
                         <Badge
-                          className={`shrink-0 text-xs ${
+                          className={`shrink-0 text-xs mt-0.5 ${
                             borrowed
                               ? "bg-amber-600 text-white border-0"
                               : "bg-emerald-500/15 text-emerald-800 border border-emerald-300/60"

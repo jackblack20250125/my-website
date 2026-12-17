@@ -2,6 +2,7 @@ import { useState, useMemo, useRef } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import type { SignLogRecord, SingleBorrowRecord, SheetRow } from "@/types";
 import { formatKeyId } from "@/lib/utils";
+import TabletMetaBadges from "@/components/TabletMetaBadges";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -344,18 +345,22 @@ export default function ClassroomView({
         return false;
       }
       if (!q) return true;
+      const liveRow = tabletById[String(log["設備ID"] || "").trim()];
       return [
         log["紀錄ID"],
         log["設備ID"],
         log["所屬平板車ID"],
         log["位置編號"],
+        liveRow?.["財產編號"],
+        liveRow?.["設備序號"],
+        liveRow?.["型號"],
         log["借用人"],
         log["驗證信箱"],
         log["班級用途"],
         log["備註"],
       ].some((v) => String(v || "").toLowerCase().includes(q));
     });
-  }, [sortedSingleLogs, singleActionFilter, singleLogSearch]);
+  }, [sortedSingleLogs, singleActionFilter, singleLogSearch, tabletById]);
 
   const buildSignUrl = (cartId: string, mode: "sign" | "single" = qrMode) => {
     const base = `${window.location.origin}${window.location.pathname}`;
@@ -528,26 +533,26 @@ export default function ClassroomView({
               {borrowedTablets.map((t) => {
                 const tid = String(t["設備ID"] || "").trim();
                 const cid = String(t["平板車ID"] || "").trim();
-                const slot = String(t["平板位置編號"] || "").trim();
                 return (
                   <div
                     key={t._rowId || tid}
-                    className="rounded-xl bg-white/85 border border-amber-300 px-3 py-2 flex items-center justify-between gap-2"
+                    className="rounded-xl bg-white/85 border border-amber-300 px-3 py-2 flex items-start justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-amber-950">
                         <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white font-mono">
                           {cid || "未歸屬"}
                         </span>
                         <span className="font-mono">
-                          {slot ? `#${slot}` : tid}
+                          {tid}
                         </span>
                         <span className="font-normal text-slate-600 truncate">
                           {t["型號"] || t["設備類型"] || ""}
                         </span>
                       </div>
+                      <TabletMetaBadges row={t} compact />
                       {t["外借備註"] && (
-                        <div className="text-xs text-amber-800 truncate mt-0.5">
+                        <div className="text-xs text-amber-800 truncate mt-1">
                           {String(t["外借備註"])}
                         </div>
                       )}
@@ -1356,7 +1361,7 @@ export default function ClassroomView({
                 <TableRow className="text-xs">
                   <TableHead className="whitespace-nowrap">借還時間</TableHead>
                   <TableHead className="whitespace-nowrap">動作</TableHead>
-                  <TableHead className="whitespace-nowrap">平板車 / 位置</TableHead>
+                  <TableHead className="whitespace-nowrap">平板車 / 設備與編號</TableHead>
                   <TableHead className="whitespace-nowrap">借用人 / 驗證信箱</TableHead>
                   <TableHead className="whitespace-nowrap">班級用途</TableHead>
                   <TableHead className="whitespace-nowrap">預計歸還</TableHead>
@@ -1403,9 +1408,16 @@ export default function ClassroomView({
                             {log["動作類型"]}
                           </Badge>
                         </TableCell>
-                        <TableCell className="font-mono font-semibold text-slate-800 whitespace-nowrap">
-                          {log["所屬平板車ID"] || "—"} ·{" "}
-                          {log["位置編號"] ? `#${log["位置編號"]}` : log["設備ID"]}
+                        <TableCell className="text-slate-800 min-w-[200px]">
+                          <div className="font-mono font-semibold whitespace-nowrap">
+                            {log["所屬平板車ID"] || "—"} · {log["設備ID"]}
+                            {liveRow?.["型號"] ? ` (${liveRow["型號"]})` : ""}
+                          </div>
+                          <TabletMetaBadges
+                            row={liveRow}
+                            slotFallback={log["位置編號"]}
+                            compact
+                          />
                         </TableCell>
                         <TableCell className="min-w-[170px]">
                           <div className="font-medium text-slate-800">
@@ -1603,7 +1615,7 @@ export default function ClassroomView({
                               {current && (
                                 <span className="text-slate-600 ml-2">
                                   {current["型號"] || current["設備類型"] || ""}
-                                  {current["設備編號"] ? ` (${current["設備編號"]})` : ""}
+                                  {current["財產編號"] ? ` (${current["財產編號"]})` : ""}
                                 </span>
                               )}
                             </div>
@@ -1635,7 +1647,7 @@ export default function ClassroomView({
                                 </span>
                                 <span className="text-slate-600 ml-2">
                                   {t["型號"] || t["設備類型"] || ""}
-                                  {t["設備編號"] ? ` (${t["設備編號"]})` : ""}
+                                  {t["財產編號"] ? ` (${t["財產編號"]})` : ""}
                                 </span>
                               </div>
                               <span className="text-xs text-blue-800 shrink-0">

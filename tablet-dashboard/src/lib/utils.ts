@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import type { SheetRow } from "@/types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -12,6 +13,30 @@ export function formatKeyId(val: unknown): string {
   const s = String(val ?? "").trim();
   if (!s) return "";
   return /^\d+$/.test(s) ? s.padStart(3, "0") : s;
+}
+
+/**
+ * 擷取平板之位置編號、財產編號與設備序號
+ */
+export function getTabletMeta(row?: SheetRow | null, slotFallback = "") {
+  const slot = String(row?.["平板位置編號"] ?? slotFallback ?? "").trim();
+  const assetNo = String(row?.["財產編號"] ?? "").trim();
+  const serialNo = String(row?.["設備序號"] ?? "").trim();
+  return { slot, assetNo, serialNo };
+}
+
+/**
+ * 組合單台平板完整識別文字（供簽領收據與搜尋比對使用）
+ */
+export function formatTabletSummary(row: SheetRow): string {
+  const id = String(row["設備ID"] || "").trim();
+  const { slot, assetNo, serialNo } = getTabletMeta(row);
+  const parts = [
+    slot ? `位置 ${slot}` : "",
+    assetNo ? `財產 ${assetNo}` : "",
+    serialNo ? `序號 ${serialNo}` : "",
+  ].filter(Boolean);
+  return parts.length > 0 ? `${id}（${parts.join("｜")}）` : id;
 }
 
 export type FontSizeLevel = "sm" | "md" | "lg" | "xl";
