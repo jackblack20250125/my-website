@@ -522,15 +522,15 @@ export default function SingleBorrowView({
           )}
           <div>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-              單台平板借出 / 歸還電子簽名
+              平板借出 / 歸還電子簽名
             </h1>
             <p className="text-xs sm:text-sm text-slate-600">
-              寫入單機紀錄、自動註記並同步變色提醒
+              寫入借還紀錄、自動註記並同步變色提醒
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {!isStandalone && (
+          {!isStandalone && selectedIds.length > 0 && (
             <Button
               type="button"
               variant="outline"
@@ -543,7 +543,7 @@ export default function SingleBorrowView({
             </Button>
           )}
           <Badge className="bg-amber-500/15 text-amber-900 border-amber-300/70 font-medium text-xs sm:text-sm px-2.5 py-1 rounded-full">
-            <ShieldCheck className="w-3.5 h-3.5 mr-1" /> 單機追蹤模式
+            <ShieldCheck className="w-3.5 h-3.5 mr-1" /> 借還追蹤模式
           </Badge>
         </div>
       </div>
@@ -551,10 +551,13 @@ export default function SingleBorrowView({
       <SingleBorrowQrDialog
         open={showQrModal}
         onOpenChange={setShowQrModal}
-        cartData={cartData}
-        tabletData={tabletData}
-        initialCartId={selectedCartId === UNASSIGNED_CART ? "" : selectedCartId}
-        initialTabletId={selectedIds.length === 1 ? selectedIds[0] : ""}
+        tabletRow={
+          selectedIds.length > 0
+            ? tabletData.find(
+                (t) => String(t["設備ID"] || "").trim() === selectedIds[0]
+              ) || null
+            : null
+        }
       />
 
       {/* 1. 選擇動作與勾選平板 */}

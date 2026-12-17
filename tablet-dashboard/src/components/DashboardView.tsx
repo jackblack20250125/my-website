@@ -1,5 +1,9 @@
-import { useMemo } from "react";
-import type { SheetRow } from "@/types";
+import { useState, useMemo } from "react";
+import type { SheetRow, SingleBorrowRecord, RepairTicket } from "@/types";
+import { isBorrowedStatus, isIssueStatus } from "@/lib/utils";
+import DashboardStatusModal, {
+  type DashboardDetailMode,
+} from "@/components/DashboardStatusModal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -19,28 +23,40 @@ import {
 interface DashboardViewProps {
   tabletData: SheetRow[];
   cartData: SheetRow[];
+  singleLogData: SingleBorrowRecord[];
+  repairTickets: RepairTicket[];
   loading: boolean;
   onNavigate: (pageId: string) => void;
+  onReturnTablet: (cartId: string, tabletId: string) => void;
+  onOpenQr: (tabletRow: SheetRow) => void;
+  onOpenRepair: (tabletRow: SheetRow) => void;
+  onOpenRestore: (tabletRow: SheetRow) => void;
+  onOpenLogs: () => void;
 }
 
 export default function DashboardView({
   tabletData,
   cartData,
+  singleLogData,
+  repairTickets,
   loading,
   onNavigate,
+  onReturnTablet,
+  onOpenQr,
+  onOpenRepair,
+  onOpenRestore,
+  onOpenLogs,
 }: DashboardViewProps) {
+  const [detailMode, setDetailMode] = useState<DashboardDetailMode>(null);
+
   // 平板統計
   const tabletStats = useMemo(() => {
     const total = tabletData.length;
     const available = tabletData.filter((d) =>
       ["在庫", "可借用", "正常"].some((s) => String(d["設備狀態"] || "").includes(s))
     ).length;
-    const inUse = tabletData.filter((d) =>
-      ["借出", "借出中", "出借", "外借"].some((s) => String(d["設備狀態"] || "").includes(s))
-    ).length;
-    const repairing = tabletData.filter((d) =>
-      ["維修", "報廢", "損壞", "故障"].some((s) => String(d["設備狀態"] || "").includes(s))
-    ).length;
+    const inUse = tabletData.filter((d) => isBorrowedStatus(d["設備狀態"])).length;
+    const repairing = tabletData.filter((d) => isIssueStatus(d["設備狀態"])).length;
     return { total, available, inUse, repairing };
   }, [tabletData]);
 
@@ -187,11 +203,22 @@ export default function DashboardView({
           </CardContent>
         </Card>
 
-        {/* 卡片 3: 目前借出 */}
-        <Card className="shadow-sm border-sky-100 bg-gradient-to-br from-white to-sky-50/30">
+        {/* 卡片 3: 目前借出（淺色底背景，點擊查看明細） */}
+        <Card
+          role="button"
+          tabIndex={0}
+          onClick={() => setDetailMode("inUse")}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setDetailMode("inUse");
+            }
+          }}
+          className="shadow-sm border-sky-300/85 !bg-sky-50/90 ![background-image:none] hover:!bg-sky-100/90 hover:-translate-y-0.5 hover:shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+        >
           <CardHeader className="flex flex-row items-center justify-between pb-1 pt-2.5 px-3 sm:pt-3.5 sm:px-4">
-            <CardTitle className="text-xs font-medium text-slate-600">目前借出</CardTitle>
-            <AlertCircle className="h-4 w-4 text-sky-500" />
+            <CardTitle className="text-xs font-semibold text-sky-900">目前借出</CardTitle>
+            <AlertCircle className="h-4 w-4 text-sky-600" />
           </CardHeader>
           <CardContent className="px-3 pb-2.5 sm:px-4 sm:pb-3.5">
             {loading ? (
@@ -199,15 +226,29 @@ export default function DashboardView({
             ) : (
               <div className="text-xl sm:text-2xl font-bold text-sky-600">{tabletStats.inUse}</div>
             )}
-            <p className="text-xs text-sky-600/80 mt-0.5 sm:mt-1 truncate">各班或教師授課使用中</p>
+            <div className="flex items-center justify-between gap-1 mt-0.5 sm:mt-1">
+              <p className="text-xs text-sky-700/90 truncate">各班或教師授課使用中</p>
+              <ArrowRight className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+            </div>
           </CardContent>
         </Card>
 
-        {/* 卡片 4: 維修/故障 */}
-        <Card className="shadow-sm border-amber-100 bg-gradient-to-br from-white to-amber-50/30">
+        {/* 卡片 4: 維修/故障（淺色底背景，點擊查看明細） */}
+        <Card
+          role="button"
+          tabIndex={0}
+          onClick={() => setDetailMode("repairing")}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setDetailMode("repairing");
+            }
+          }}
+          className="shadow-sm border-amber-300/85 !bg-amber-50/90 ![background-image:none] hover:!bg-amber-100/90 hover:-translate-y-0.5 hover:shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+        >
           <CardHeader className="flex flex-row items-center justify-between pb-1 pt-2.5 px-3 sm:pt-3.5 sm:px-4">
-            <CardTitle className="text-xs font-medium text-slate-600">維修/故障</CardTitle>
-            <AlertCircle className="h-4 w-4 text-amber-500" />
+            <CardTitle className="text-xs font-semibold text-amber-900">維修/故障</CardTitle>
+            <AlertCircle className="h-4 w-4 text-amber-600" />
           </CardHeader>
           <CardContent className="px-3 pb-2.5 sm:px-4 sm:pb-3.5">
             {loading ? (
@@ -215,7 +256,10 @@ export default function DashboardView({
             ) : (
               <div className="text-xl sm:text-2xl font-bold text-amber-600">{tabletStats.repairing}</div>
             )}
-            <p className="text-xs text-amber-600/80 mt-0.5 sm:mt-1 truncate">待報修或維護處理</p>
+            <div className="flex items-center justify-between gap-1 mt-0.5 sm:mt-1">
+              <p className="text-xs text-amber-800/90 truncate">待報修或維護處理</p>
+              <ArrowRight className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            </div>
           </CardContent>
         </Card>
 
@@ -397,6 +441,19 @@ export default function DashboardView({
           </CardContent>
         </Card>
       </div>
+      <DashboardStatusModal
+        mode={detailMode}
+        onOpenChange={(isOpen) => !isOpen && setDetailMode(null)}
+        tabletData={tabletData}
+        singleLogData={singleLogData}
+        repairTickets={repairTickets}
+        onReturnTablet={onReturnTablet}
+        onOpenQr={onOpenQr}
+        onOpenRepair={onOpenRepair}
+        onOpenRestore={onOpenRestore}
+        onOpenLogs={onOpenLogs}
+        onGoToTablets={() => onNavigate("tablets")}
+      />
     </div>
   );
 }

@@ -20,13 +20,15 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, ExternalLink, History } from "lucide-react";
+import { Search, ExternalLink, History, QrCode } from "lucide-react";
 
 interface SingleBorrowLogsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   singleLogData: SingleBorrowRecord[];
   tabletData: SheetRow[];
+  onReturnTablet: (cartId: string, tabletId: string) => void;
+  onOpenQr: (tabletRow: SheetRow) => void;
 }
 
 export default function SingleBorrowLogsDialog({
@@ -34,6 +36,8 @@ export default function SingleBorrowLogsDialog({
   onOpenChange,
   singleLogData,
   tabletData,
+  onReturnTablet,
+  onOpenQr,
 }: SingleBorrowLogsDialogProps) {
   const [actionFilter, setActionFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
@@ -46,6 +50,24 @@ export default function SingleBorrowLogsDialog({
     });
     return map;
   }, [tabletData]);
+
+  // 記錄每台設備目前最新一筆紀錄，以識別尚未歸還的當筆借出紀錄
+  const latestBorrowKeyByTablet = useMemo(() => {
+    const sorted = [...singleLogData].sort((a, b) =>
+      String(b["借還時間"] || "").localeCompare(String(a["借還時間"] || ""))
+    );
+    const seen = new Set<string>();
+    const activeBorrowKey: Record<string, string> = {};
+    sorted.forEach((log) => {
+      const tid = String(log["設備ID"] || "").trim();
+      if (!tid || seen.has(tid)) return;
+      seen.add(tid);
+      if (log["動作類型"] === "單機借出") {
+        activeBorrowKey[tid] = `${log["紀錄ID"]}_${log["借還時間"]}`;
+      }
+    });
+    return activeBorrowKey;
+  }, [singleLogData]);
 
   const filteredLogs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -75,16 +97,23 @@ export default function SingleBorrowLogsDialog({
       });
   }, [singleLogData, actionFilter, search, tabletById]);
 
+  const buildFallbackRow = (log: SingleBorrowRecord): SheetRow => ({
+    設備ID: log["設備ID"],
+    平板車ID: log["所屬平板車ID"],
+    平板位置編號: log["位置編號"],
+    設備狀態: "外借中",
+  });
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl max-h-[85vh] flex flex-col p-0 overflow-hidden">
         <DialogHeader className="px-5 py-4 border-b border-slate-200/80 space-y-1 shrink-0">
           <DialogTitle className="text-base sm:text-lg font-bold flex items-center gap-2">
             <History className="w-5 h-5 text-amber-600" />
-            單機借還紀錄（共 {filteredLogs.length} 筆）
+            借還紀錄（共 {filteredLogs.length} 筆）
           </DialogTitle>
           <DialogDescription className="text-xs sm:text-sm">
-            橘色列代表該設備目前仍為外借中狀態，可搭配平板資料清單直接點選歸還。
+            橘色列代表該設備目前仍為外借中，可在借出紀錄最前方直接點選「歸還」或掃描「QR Code」歸還。
           </DialogDescription>
         </DialogHeader>
 
@@ -125,6 +154,7 @@ export default function SingleBorrowLogsDialog({
           <Table>
             <TableHeader className="bg-slate-50 sticky top-0 z-10">
               <TableRow className="text-xs">
+                <TableHead className="whitespace-nowrap">操作</TableHead>
                 <TableHead className="whitespace-nowrap">借還時間</TableHead>
                 <TableHead className="whitespace-nowrap">動作</TableHead>
                 <TableHead className="whitespace-nowrap">平板車 / 設備與編號</TableHead>
@@ -139,28 +169,75 @@ export default function SingleBorrowLogsDialog({
               {filteredLogs.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={8}
+                    colSpan={9}
                     className="text-center py-12 text-xs text-slate-400"
                   >
-                    目前尚無單機借還紀錄
+                    目前尚無借還紀錄
                   </TableCell>
                 </TableRow>
               ) : (
                 filteredLogs.map((log, i) => {
                   const isBorrow = log["動作類型"] === "單機借出";
-                  const liveRow = tabletById[String(log["設備ID"] || "").trim()];
+                  const tid = String(log["設備ID"] || "").trim();
+                  const liveRow = tabletById[tid];
+                  const cid = String(
+                    liveRow?.["平板車ID"] ?? log["所屬平板車ID"] ?? ""
+                  ).trim();
+                  const rowKey = `${log["紀錄ID"]}_${log["借還時間"]}`;
                   const liveStillBorrowed =
-                    isBorrow && liveRow && isBorrowedStatus(liveRow["設備狀態"]);
+                    isBorrow &&
+                    liveRow &&
+                    isBorrowedStatus(liveRow["設備狀態"]) &&
+                    latestBorrowKeyByTablet[tid] === rowKey;
+                  const targetRowForQr = liveRow || buildFallbackRow(log);
 
                   return (
                     <TableRow
-                      key={log._rowId || `${log["紀錄ID"]}_${i}`}
+                      key={log._rowId || `${rowKey}_${i}`}
                       className={`text-xs ${
                         liveStillBorrowed
                           ? "bg-amber-50/90 hover:bg-amber-100/75 font-medium"
                           : "hover:bg-slate-50/80"
                       }`}
                     >
+                      <TableCell className="whitespace-nowrap">
+                        {isBorrow ? (
+                          <div className="flex items-center gap-1.5">
+                            {liveStillBorrowed ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="h-7 px-2.5 text-xs rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm"
+                                onClick={() => {
+                                  onOpenChange(false);
+                                  onReturnTablet(cid, tid);
+                                }}
+                              >
+                                歸還
+                              </Button>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-xs">
+                                已歸還
+                              </span>
+                            )}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              title="開啟此平板借還 QR Code"
+                              className="h-7 w-7 rounded-lg border-slate-200 bg-white text-slate-600 hover:text-amber-700 hover:border-amber-300"
+                              onClick={() => {
+                                onOpenChange(false);
+                                onOpenQr(targetRowForQr);
+                              }}
+                            >
+                              <QrCode className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </TableCell>
                       <TableCell className="font-mono text-xs text-slate-600 whitespace-nowrap">
                         {log["借還時間"]}
                       </TableCell>
