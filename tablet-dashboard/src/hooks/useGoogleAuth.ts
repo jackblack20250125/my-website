@@ -1,7 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { API_URL, ALLOWED_DOMAIN, GOOGLE_CLIENT_ID } from "@/config";
 import type { VerifiedUser } from "@/types";
-import { isGoogleTokenAlive } from "@/lib/utils";
+import {
+  clearVerifiedSession,
+  isGoogleTokenAlive,
+  loadVerifiedSession,
+  saveVerifiedSession,
+} from "@/lib/utils";
 
 interface UseGoogleAuthOptions {
   active: boolean;
@@ -25,9 +30,10 @@ export function useGoogleAuth({
   const onResetRef = useRef(onReset);
   onResetRef.current = onReset;
 
-  const [verifiedUser, setVerifiedUser] = useState<VerifiedUser | null>(() =>
-    initialUser && isGoogleTokenAlive(initialUser.idToken) ? initialUser : null
-  );
+  const [verifiedUser, setVerifiedUser] = useState<VerifiedUser | null>(() => {
+    if (initialUser && isGoogleTokenAlive(initialUser.idToken)) return initialUser;
+    return loadVerifiedSession();
+  });
   const [gsiReady, setGsiReady] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -61,6 +67,7 @@ export function useGoogleAuth({
       gsi.initialize({
         client_id: GOOGLE_CLIENT_ID,
         hosted_domain: ALLOWED_DOMAIN,
+        auto_select: true,
         callback: async (response) => {
           if (!response.credential) return;
           setVerifying(true);
@@ -87,6 +94,7 @@ export function useGoogleAuth({
               registered: Boolean(u.registered),
               recalledFromLogs: Boolean(u.recalledFromLogs),
             };
+            saveVerifiedSession(verified);
             setVerifiedUser(verified);
             onVerifiedRef.current?.(verified);
           } catch (err: unknown) {
@@ -118,6 +126,7 @@ export function useGoogleAuth({
   }, [active, verifiedUser]);
 
   const resetAuth = () => {
+    clearVerifiedSession();
     setVerifiedUser(null);
     setAuthError(null);
     onResetRef.current?.();

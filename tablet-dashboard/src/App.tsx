@@ -1,5 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
-import { API_URL, TABLET_SHEET, CART_SHEET, LOG_SHEET, SINGLE_LOG_SHEET } from "./config";
+import {
+  API_URL,
+  REPAIR_API_URL,
+  TABLET_SHEET,
+  CART_SHEET,
+  LOG_SHEET,
+  SINGLE_LOG_SHEET,
+} from "./config";
 import {
   tabletColumns,
   cartColumns,
@@ -15,13 +22,17 @@ import ClassroomView from "./components/ClassroomView";
 import CartSignView from "./components/CartSignView";
 import SingleBorrowView from "./components/SingleBorrowView";
 import SingleBorrowLogsDialog from "./components/SingleBorrowLogsDialog";
+import SingleBorrowQrDialog from "./components/SingleBorrowQrDialog";
 import RepairModal from "./components/RepairModal";
+import RestoreNormalDialog from "./components/RestoreNormalDialog";
 import FontSizeSwitcher from "./components/FontSizeSwitcher";
 import {
   applyFontSize,
   getSavedFontSize,
   isBorrowedStatus,
   isIssueStatus,
+  loadVerifiedSession,
+  parseTabletIdFromRepairDesc,
 } from "./lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -40,6 +51,8 @@ import {
   ArrowLeft,
   History,
   Wrench,
+  QrCode,
+  CheckCircle2,
 } from "lucide-react";
 
 export default function App() {
@@ -68,8 +81,16 @@ export default function App() {
       : null
   );
   const [isStandaloneSign, setIsStandaloneSign] = useState(initialIsSignMode);
-  const [sharedVerifiedUser, setSharedVerifiedUser] = useState<VerifiedUser | null>(null);
+  const [sharedVerifiedUser, setSharedVerifiedUser] = useState<VerifiedUser | null>(
+    () => loadVerifiedSession()
+  );
   const [repairTargetRow, setRepairTargetRow] = useState<SheetRow | null>(null);
+  const [restoreTargetRow, setRestoreTargetRow] = useState<SheetRow | null>(null);
+  const [qrModalState, setQrModalState] = useState<{
+    open: boolean;
+    cartId: string;
+    tabletId: string;
+  }>({ open: false, cartId: "", tabletId: "" });
   const [showSingleLogs, setShowSingleLogs] = useState(false);
   const [tabletData, setTabletData] = useState<SheetRow[]>([]);
   const [cartData, setCartData] = useState<SheetRow[]>([]);
@@ -96,11 +117,14 @@ export default function App() {
         return (json.data || []) as SheetRow[];
       };
 
-      const [tablets, carts, logs, singleLogs] = await Promise.all([
+      const [tablets, carts, logs, singleLogs, repairRes] = await Promise.all([
         fetchSheet(TABLET_SHEET),
         fetchSheet(CART_SHEET),
         fetchSheet(LOG_SHEET).catch(() => [] as SheetRow[]),
         fetchSheet(SINGLE_LOG_SHEET).catch(() => [] as SheetRow[]),
+        fetch(`${REPAIR_API_URL}?action=getRepairs`)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
       ]);
 
       // 排除無設備ID或空白的列，並賦予唯一識別碼避免 React Key 碰撞
@@ -153,6 +177,74 @@ export default function App() {
       setCartData(cleanCarts);
       setLogData(cleanLogs);
       setSingleLogData(cleanSingleLogs);
+
+      // 自動比對報修系統：若有已標記損壞但報修單全部已「結案(已完成)」的平板，自動同步恢復為「正常」
+      const repairList = Array.isArray(repairRes?.data)
+        ? (repairRes.data as Array<{ desc?: string; status?: string; finishTime?: string; time?: string }>)
+        : [];
+      if (repairList.length > 0) {
+        const repairStats: Record<string, { completed: number; pending: number; marker: string }> = {};
+        repairList.forEach((item) => {
+          const tid = parseTabletIdFromRepairDesc(item.desc);
+          if (!tid) return;
+          if (!repairStats[tid]) {
+            repairStats[tid] = { completed: 0, pending: 0, marker: "" };
+          }
+          const st = String(item.status || "").trim();
+          if (st === "已完成") {
+            repairStats[tid].completed++;
+            if (!repairStats[tid].marker) {
+              repairStats[tid].marker = `${item.finishTime || ""}|${item.time || ""}`;
+            }
+          } else if (st === "報修中" || st === "處理中") {
+            repairStats[tid].pending++;
+          }
+        });
+
+        cleanTablets.forEach((row) => {
+          if (!isIssueStatus(row["設備狀態"])) return;
+          const tid = String(row["設備ID"] || "").trim();
+          const stat = repairStats[tid];
+          if (!stat || stat.completed === 0 || stat.pending > 0) return;
+
+          const sig = `${stat.completed}|${stat.marker}`;
+          const cacheKey = `tablet_repair_synced_${tid}`;
+          try {
+            if (localStorage.getItem(cacheKey) === sig) return;
+          } catch {
+            // 忽略儲存讀取限制
+          }
+
+          void fetch(API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "syncRepairCompleted", tabletId: tid }),
+          })
+            .then((r) => r.json())
+            .then((syncJson) => {
+              if (syncJson?.status === "success") {
+                try {
+                  localStorage.setItem(cacheKey, sig);
+                } catch {
+                  // 忽略儲存寫入限制
+                }
+                if (syncJson.updated) {
+                  setTabletData((prev) =>
+                    prev.map((item) =>
+                      String(item["設備ID"] || "").trim() === tid &&
+                      isIssueStatus(item["設備狀態"])
+                        ? { ...item, 設備狀態: "正常" }
+                        : item
+                    )
+                  );
+                }
+              }
+            })
+            .catch(() => {
+              // 背景同步失敗不影響畫面瀏覽
+            });
+        });
+      }
       const now = new Date();
       setLastUpdated(
         `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}/${String(
@@ -548,6 +640,18 @@ export default function App() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="h-8 text-xs bg-white/80 hover:bg-white border-amber-300 text-amber-900"
+                      onClick={() =>
+                        setQrModalState({ open: true, cartId: "", tabletId: "" })
+                      }
+                    >
+                      <QrCode className="w-3.5 h-3.5 mr-1.5 text-amber-600" />
+                      借還 QR Code
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
                       className="h-8 text-xs bg-white/80 hover:bg-white border-slate-200 text-slate-700"
                       onClick={() => setShowSingleLogs(true)}
                     >
@@ -594,6 +698,30 @@ export default function App() {
                       >
                         {borrowed ? "歸還" : "外借"}
                       </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        title="產生此平板借還 QR Code（供手機／平板掃碼簽名）"
+                        className="h-7 w-7 rounded-lg border-slate-200 bg-white/85 text-slate-600 hover:text-amber-700 hover:border-amber-300"
+                        onClick={() =>
+                          setQrModalState({ open: true, cartId: cid, tabletId: tid })
+                        }
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                      </Button>
+                      {issue && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          title="已維修完成，點擊將狀態恢復為「正常」"
+                          className="h-7 px-2 text-xs rounded-lg bg-teal-600 hover:bg-teal-700 text-white"
+                          onClick={() => setRestoreTargetRow(row)}
+                        >
+                          <CheckCircle2 className="w-3 h-3 mr-1" />
+                          恢復正常
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         variant="outline"
@@ -657,6 +785,26 @@ export default function App() {
         onOpenChange={setShowSingleLogs}
         singleLogData={singleLogData}
         tabletData={tabletData}
+      />
+
+      <SingleBorrowQrDialog
+        open={qrModalState.open}
+        onOpenChange={(open) =>
+          setQrModalState((prev) => ({ ...prev, open }))
+        }
+        cartData={cartData}
+        tabletData={tabletData}
+        initialCartId={qrModalState.cartId}
+        initialTabletId={qrModalState.tabletId}
+      />
+
+      <RestoreNormalDialog
+        tabletRow={restoreTargetRow}
+        initialUser={sharedVerifiedUser}
+        onUserVerified={setSharedVerifiedUser}
+        onUserReset={() => setSharedVerifiedUser(null)}
+        onClose={() => setRestoreTargetRow(null)}
+        onSuccess={fetchData}
       />
 
       <RepairModal

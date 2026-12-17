@@ -1,6 +1,8 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { SheetRow } from "@/types";
+import type { SheetRow, VerifiedUser } from "@/types";
+
+const VERIFIED_SESSION_KEY = "tablet_dashboard_verified_user";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -41,6 +43,45 @@ export function isGoogleTokenAlive(idToken: string): boolean {
   } catch {
     return false;
   }
+}
+
+export function saveVerifiedSession(user: VerifiedUser) {
+  try {
+    sessionStorage.setItem(VERIFIED_SESSION_KEY, JSON.stringify(user));
+  } catch {
+    // 忽略無痕模式或儲存限制
+  }
+}
+
+export function loadVerifiedSession(): VerifiedUser | null {
+  try {
+    const raw = sessionStorage.getItem(VERIFIED_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as VerifiedUser;
+    if (parsed?.idToken && isGoogleTokenAlive(parsed.idToken)) {
+      return parsed;
+    }
+    sessionStorage.removeItem(VERIFIED_SESSION_KEY);
+  } catch {
+    // 忽略損毀資料
+  }
+  return null;
+}
+
+export function clearVerifiedSession() {
+  try {
+    sessionStorage.removeItem(VERIFIED_SESSION_KEY);
+  } catch {
+    // 忽略儲存限制
+  }
+}
+
+/**
+ * 從報修紀錄 desc 解析 `[平板報修] 設備ID：...`
+ */
+export function parseTabletIdFromRepairDesc(desc: unknown): string {
+  const m = String(desc ?? "").match(/\[平板報修\][\s\S]*?設備ID：\s*([^｜|\n\r]+)/);
+  return m ? m[1].trim() : "";
 }
 
 /**
