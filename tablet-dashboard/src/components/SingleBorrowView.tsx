@@ -663,9 +663,9 @@ export default function SingleBorrowView({
                                 {t["型號"] || t["設備類型"] || ""}
                               </span>
                             </div>
-                            {borrowed && t["備註"] && (
+                            {borrowed && t["外借備註"] && (
                               <div className="text-xs text-amber-800 truncate mt-0.5">
-                                {String(t["備註"])}
+                                {String(t["外借備註"])}
                               </div>
                             )}
                           </div>
