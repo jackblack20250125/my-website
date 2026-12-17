@@ -217,7 +217,7 @@ function doPost(e) {
 
       const isBorrow = actionType === '單機借出';
       const shortTime = now.slice(5, 16);
-      const borrowMemo = `[外借] ${borrowerName} (${classroom}) · ${shortTime}${dueDate ? ` · 預還 ${dueDate}` : ''}`;
+      const borrowMemo = `[外借] ${borrowerName} (${classroom}) · ${shortTime}${dueDate ? ` · 預還 ${dueDate}` : ''}${isBorrow && note ? ` · ${note}` : ''}`;
 
       updateTabletBorrowStatus_(tabletSheet, tabletIds, {
         isBorrow,
@@ -356,7 +356,7 @@ function updateCartStatus_(cartSheet, cartId, updates) {
 }
 
 /**
- * 同步更新【平板資料】設備狀態與備註（不動 平板車ID 與 平板位置編號）
+ * 同步更新【平板資料】設備狀態與【外借備註】（不動原本的【備註】、平板車ID 與 平板位置編號）
  */
 function updateTabletBorrowStatus_(tabletSheet, tabletIds, opts) {
   const data = tabletSheet.getDataRange().getDisplayValues();
@@ -365,8 +365,11 @@ function updateTabletBorrowStatus_(tabletSheet, tabletIds, opts) {
   const headers = data[0].map((h) => String(h).trim());
   const idxId = headers.indexOf('設備ID');
   const idxStatus = headers.indexOf('設備狀態');
-  const idxNote = headers.indexOf('備註');
+  const idxBorrowNote = headers.indexOf('外借備註');
   if (idxId === -1 || idxStatus === -1) return;
+  if (idxBorrowNote === -1) {
+    throw new Error('【平板資料】缺少「外借備註」欄位，已中止更新以保護原本的「備註」欄位');
+  }
 
   const targetSet = new Set(tabletIds.map((id) => String(id).trim()));
 
@@ -377,17 +380,10 @@ function updateTabletBorrowStatus_(tabletSheet, tabletIds, opts) {
     const rowNum = i + 1;
     tabletSheet.getRange(rowNum, idxStatus + 1).setValue(opts.isBorrow ? '外借中' : '正常');
 
-    if (idxNote !== -1) {
-      const prevNote = String(data[i][idxNote] || '').trim();
-      // 清除舊的 [外借] ... 段落，避免重複疊加
-      const cleanedPrev = prevNote.replace(/\[外借\][^|｜\n]*(?:[|｜][^|\n]*)*/g, '').trim();
-      const nextNote = opts.isBorrow
-        ? [opts.borrowMemo, cleanedPrev].filter(Boolean).join('；')
-        : [cleanedPrev, opts.returnNote ? `[歸還備註] ${opts.returnNote}` : '']
-            .filter(Boolean)
-            .join('；');
-      tabletSheet.getRange(rowNum, idxNote + 1).setValue(nextNote);
-    }
+    const nextBorrowNote = opts.isBorrow
+      ? opts.borrowMemo
+      : (opts.returnNote ? `[歸還備註] ${opts.returnNote}` : '');
+    tabletSheet.getRange(rowNum, idxBorrowNote + 1).setValue(nextBorrowNote);
   }
 }
 

@@ -546,9 +546,9 @@ export default function ClassroomView({
                           {t["型號"] || t["設備類型"] || ""}
                         </span>
                       </div>
-                      {t["備註"] && (
+                      {t["外借備註"] && (
                         <div className="text-xs text-amber-800 truncate mt-0.5">
-                          {String(t["備註"])}
+                          {String(t["外借備註"])}
                         </div>
                       )}
                     </div>

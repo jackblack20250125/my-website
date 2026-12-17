@@ -35,6 +35,7 @@ export const tabletColumns: ColDef[] = [
   { key: "相關計畫",     label: "相關計畫",     defaultVisible: true,  filterable: true  },
   { key: "最後盤點日期", label: "最後盤點日期", defaultVisible: false, filterable: true  },
   { key: "備註",         label: "備註",         defaultVisible: true,  filterable: false },
+  { key: "外借備註",     label: "外借備註",     defaultVisible: true,  filterable: false },
 ];
 
 // ── 平板車清單欄位定義（載具數量排在設備容量前，支援篩選） ──────────────

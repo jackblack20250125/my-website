@@ -452,6 +452,19 @@ export default function DataTable({
                         </TableCell>
                       );
                     }
+                    if (c.key === "外借備註") {
+                      return (
+                        <TableCell key={c.key} className="py-2.5 max-w-[260px]">
+                          {val ? (
+                            <span className="inline-block px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/70 text-amber-950 font-medium">
+                              {val}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </TableCell>
+                      );
+                    }
                     if (c.key === "單機外借") {
                       return (
                         <TableCell key={c.key} className="whitespace-nowrap py-2.5">
