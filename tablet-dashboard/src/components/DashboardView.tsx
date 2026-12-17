@@ -283,6 +283,7 @@ export default function DashboardView({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pr-1">
                 {cartData.slice(0, 10).map((cart, idx) => {
                   const cid = String(cart["平板車ID編號"] || "");
+                  const specialNote = String(cart["特殊記事"] ?? cart["記事"] ?? "").trim();
                   const singleLoanCount = tabletData.filter(
                     (t) =>
                       String(t["平板車ID"] || "").trim() === cid.trim() &&
@@ -293,23 +294,35 @@ export default function DashboardView({
                   return (
                   <div
                     key={idx}
-                    className={`p-2.5 rounded-xl transition-colors flex items-center justify-between ${
-                      singleLoanCount > 0
+                    title={specialNote || undefined}
+                    className={`p-2.5 rounded-xl transition-colors flex items-center justify-between gap-2 ${
+                      specialNote
+                        ? "bg-rose-100/85 border border-rose-300/90 hover:bg-rose-100"
+                        : singleLoanCount > 0
                         ? "bg-amber-100/80 border border-amber-300/80 hover:bg-amber-100"
                         : "ios-glass-subtle hover:bg-white/75"
                     }`}
                   >
-                    <div>
-                      <div className="font-semibold text-xs text-slate-800 flex items-center gap-1.5">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-xs text-slate-800 flex flex-wrap items-center gap-1.5">
                         <span>{cid || `車輛 #${idx + 1}`}</span>
+                        {specialNote && (
+                          <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-xs font-bold">
+                            特殊記事
+                          </span>
+                        )}
                         {singleLoanCount > 0 && (
                           <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-xs font-bold">
                             外借 {singleLoanCount}
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-slate-500 mt-0.5">
-                        {cart["所在位置"] ? `${cart["所在位置"]}${cart["位置編號"] ? ` (${cart["位置編號"]})` : ""}` : "未指定位置"}
+                      <div className="text-xs text-slate-500 mt-0.5 truncate">
+                        {specialNote
+                          ? specialNote
+                          : cart["所在位置"]
+                          ? `${cart["所在位置"]}${cart["位置編號"] ? ` (${cart["位置編號"]})` : ""}`
+                          : "未指定位置"}
                       </div>
                     </div>
                     <div className="text-right">

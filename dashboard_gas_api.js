@@ -484,7 +484,7 @@ function setupSingleBorrowModule() {
       .build(),
   ], [borrowFormula, issueFormula]);
 
-  // 3. 在【平板車資料】新增/更新「單機外借」連動公式欄與變色規則
+  // 3. 在【平板車資料】新增/更新「單機外借」連動公式欄與變色規則（含特殊記事/記事變色）
   const cartHeaders = cartSheet.getRange(1, 1, 1, cartSheet.getLastColumn()).getDisplayValues()[0].map((h) => String(h).trim());
   const cIdColIdx = cartHeaders.indexOf('平板車ID編號');
   if (cIdColIdx === -1) {
@@ -510,7 +510,7 @@ function setupSingleBorrowModule() {
 
   const cartRange = cartSheet.getRange(2, 1, clearRows, cartSheet.getLastColumn());
   const cartLoanFormula = `=$${cLoanColLetter}2<>""`;
-  applyConditionalRules_(cartSheet, [
+  const cartRules = [
     SpreadsheetApp.newConditionalFormatRule()
       .whenFormulaSatisfied(cartLoanFormula)
       .setBackground('#ffedd5')
@@ -518,7 +518,30 @@ function setupSingleBorrowModule() {
       .setBold(true)
       .setRanges([cartRange])
       .build(),
-  ], [cartLoanFormula]);
+  ];
+  const managedCartFormulas = [cartLoanFormula];
+
+  // 支援【特殊記事】或舊欄名【記事】有填寫資料時整列變玫瑰紅
+  let cSpecialIdx = cartHeaders.indexOf('特殊記事');
+  if (cSpecialIdx === -1) {
+    cSpecialIdx = cartHeaders.indexOf('記事');
+  }
+  if (cSpecialIdx !== -1) {
+    const cSpecialLetter = colToLetter_(cSpecialIdx + 1);
+    const cartSpecialFormula = `=TRIM($${cSpecialLetter}2)<>""`;
+    cartRules.unshift(
+      SpreadsheetApp.newConditionalFormatRule()
+        .whenFormulaSatisfied(cartSpecialFormula)
+        .setBackground('#ffe4e6')
+        .setFontColor('#9f1239')
+        .setBold(true)
+        .setRanges([cartRange])
+        .build()
+    );
+    managedCartFormulas.push(cartSpecialFormula);
+  }
+
+  applyConditionalRules_(cartSheet, cartRules, managedCartFormulas);
 
   Logger.log('單機借還模組與條件式格式變色規則初始化完成');
 }

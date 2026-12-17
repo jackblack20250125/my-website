@@ -107,9 +107,11 @@ export default function App() {
           const cid = String(r["平板車ID編號"] || "").trim();
           const liveLoan = borrowedByCart[cid] || 0;
           const sheetLoan = String(r["單機外借"] || "").trim();
+          const specialNote = String(r["特殊記事"] ?? r["記事"] ?? "").trim();
           return {
             ...r,
             單機外借: sheetLoan || (liveLoan > 0 ? `外借中 ${liveLoan} 台` : ""),
+            特殊記事: specialNote,
             _rowId: `cart_${cid}_${idx}`,
           };
         });
