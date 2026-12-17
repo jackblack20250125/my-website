@@ -7,6 +7,13 @@ export interface ColDef {
   filterable: boolean;
 }
 
+export interface TableViewState {
+  searchTerm: string;
+  filters: Record<string, string[]>;
+  sortConfig: { key: string; direction: "asc" | "desc" } | null;
+  page: number;
+}
+
 export interface MenuItem {
   id: string;
   label: string;
@@ -49,7 +56,7 @@ export const tabletColumns: ColDef[] = [
 
 // ── 平板車清單欄位定義（載具數量排在設備容量前，支援篩選） ──────────────
 export const cartColumns: ColDef[] = [
-  { key: "平板車ID編號", label: "平板車ID",   defaultVisible: true,  filterable: false },
+  { key: "平板車ID編號", label: "平板車ID",   defaultVisible: true,  filterable: true  },
   { key: "鑰匙編號",     label: "鑰匙編號",   defaultVisible: true,  filterable: false },
   { key: "載具數量",     label: "載具數量",   defaultVisible: true,  filterable: true  },
   { key: "設備容量",     label: "設備容量",   defaultVisible: true,  filterable: true  },

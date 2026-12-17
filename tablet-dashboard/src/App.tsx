@@ -16,6 +16,7 @@ import {
   type RepairTicket,
   type SheetRow,
   type VerifiedUser,
+  type TableViewState,
 } from "./types";
 import DashboardView from "./components/DashboardView";
 import DataTable from "./components/DataTable";
@@ -94,6 +95,25 @@ export default function App() {
   const [logData, setLogData] = useState<SignLogRecord[]>([]);
   const [singleLogData, setSingleLogData] = useState<SingleBorrowRecord[]>([]);
   const [repairTickets, setRepairTickets] = useState<RepairTicket[]>([]);
+  const [tabletTableState, setTabletTableState] = useState<TableViewState>({
+    searchTerm: "",
+    filters: {},
+    sortConfig: null,
+    page: 1,
+  });
+  const [cartTableState, setCartTableState] = useState<TableViewState>({
+    searchTerm: "",
+    filters: {},
+    sortConfig: null,
+    page: 1,
+  });
+  const [crossNavStack, setCrossNavStack] = useState<
+    Array<{
+      fromTab: "tablets" | "carts";
+      fromLabel: string;
+      prevTargetTabState: TableViewState;
+    }>
+  >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string>("");
@@ -332,6 +352,7 @@ export default function App() {
                 setActiveTab(item.id);
                 setSigningCartId(null);
                 setSingleBorrowTarget(null);
+                setCrossNavStack([]);
                 onItemClick?.();
               }}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all group ${
@@ -437,6 +458,61 @@ export default function App() {
     setSingleBorrowTarget({ cartId, tabletId });
     setActiveTab("tablets");
   };
+
+  const jumpToCartFromTablets = (cartId: string) => {
+    const cid = cartId.trim();
+    if (!cid) return;
+    setCrossNavStack((prev) => [
+      ...prev,
+      {
+        fromTab: "tablets",
+        fromLabel: "平板資料",
+        prevTargetTabState: cartTableState,
+      },
+    ]);
+    setCartTableState({
+      searchTerm: "",
+      filters: { 平板車ID編號: [cid] },
+      sortConfig: null,
+      page: 1,
+    });
+    setActiveTab("carts");
+  };
+
+  const jumpToTabletsFromCart = (cartId: string) => {
+    const cid = cartId.trim();
+    if (!cid) return;
+    setCrossNavStack((prev) => [
+      ...prev,
+      {
+        fromTab: "carts",
+        fromLabel: "平板車資料",
+        prevTargetTabState: tabletTableState,
+      },
+    ]);
+    setTabletTableState({
+      searchTerm: "",
+      filters: { 平板車ID: [cid] },
+      sortConfig: null,
+      page: 1,
+    });
+    setActiveTab("tablets");
+  };
+
+  const handleTableBack = () => {
+    const last = crossNavStack[crossNavStack.length - 1];
+    if (!last) return;
+    if (activeTab === "carts") {
+      setCartTableState(last.prevTargetTabState);
+    } else if (activeTab === "tablets") {
+      setTabletTableState(last.prevTargetTabState);
+    }
+    setCrossNavStack((prev) => prev.slice(0, -1));
+    setActiveTab(last.fromTab);
+  };
+
+  const currentBackNav =
+    crossNavStack.length > 0 ? crossNavStack[crossNavStack.length - 1] : null;
 
   // 若為掃 QR Code 進入的獨立簽領 / 單機借還模式，直接顯示乾淨的手機友善畫面
   if (isStandaloneSign && (signingCartId !== null || singleBorrowTarget !== null)) {
@@ -608,7 +684,10 @@ export default function App() {
               singleLogData={singleLogData}
               repairTickets={repairTickets}
               loading={loading}
-              onNavigate={setActiveTab}
+              onNavigate={(tab) => {
+                setCrossNavStack([]);
+                setActiveTab(tab);
+              }}
               onReturnTablet={openSingleBorrow}
               onOpenQr={setQrTargetRow}
               onOpenRepair={setRepairTargetRow}
@@ -640,6 +719,18 @@ export default function App() {
                 loading={loading}
                 error={error}
                 statusKey="設備狀態"
+                viewState={tabletTableState}
+                onViewStateChange={setTabletTableState}
+                backAction={
+                  currentBackNav && currentBackNav.fromTab === "carts"
+                    ? { label: currentBackNav.fromLabel, onClick: handleTableBack }
+                    : null
+                }
+                linkColumn={{
+                  key: "平板車ID",
+                  title: "點擊跳轉至「平板車資料」篩選這台平板車",
+                  onClick: (val) => jumpToCartFromTablets(val),
+                }}
                 headerAction={
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -743,6 +834,18 @@ export default function App() {
               loading={loading}
               error={error}
               statusKey="狀態"
+              viewState={cartTableState}
+              onViewStateChange={setCartTableState}
+              backAction={
+                currentBackNav && currentBackNav.fromTab === "tablets"
+                  ? { label: currentBackNav.fromLabel, onClick: handleTableBack }
+                  : null
+              }
+              linkColumn={{
+                key: "平板車ID編號",
+                title: "點擊跳轉至「平板資料」篩選此車內的平板",
+                onClick: (val) => jumpToTabletsFromCart(val),
+              }}
             />
           )}
 
