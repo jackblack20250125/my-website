@@ -15,6 +15,15 @@ export interface MenuItem {
   description?: string;
 }
 
+export interface VerifiedUser {
+  idToken: string;
+  email: string;
+  name: string;
+  classroom: string;
+  registered: boolean;
+  recalledFromLogs?: boolean;
+}
+
 // ── 載具清單欄位定義（已移除班級、車格位置） ──────────────────────────
 export const tabletColumns: ColDef[] = [
   { key: "設備ID",       label: "設備ID",       defaultVisible: true,  filterable: false },

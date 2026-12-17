@@ -7,14 +7,22 @@ import {
   type SignLogRecord,
   type SingleBorrowRecord,
   type SheetRow,
+  type VerifiedUser,
 } from "./types";
 import DashboardView from "./components/DashboardView";
 import DataTable from "./components/DataTable";
 import ClassroomView from "./components/ClassroomView";
 import CartSignView from "./components/CartSignView";
 import SingleBorrowView from "./components/SingleBorrowView";
+import SingleBorrowLogsDialog from "./components/SingleBorrowLogsDialog";
+import RepairModal from "./components/RepairModal";
 import FontSizeSwitcher from "./components/FontSizeSwitcher";
-import { applyFontSize, getSavedFontSize } from "./lib/utils";
+import {
+  applyFontSize,
+  getSavedFontSize,
+  isBorrowedStatus,
+  isIssueStatus,
+} from "./lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import {
@@ -30,6 +38,8 @@ import {
   Menu,
   Home,
   ArrowLeft,
+  History,
+  Wrench,
 } from "lucide-react";
 
 export default function App() {
@@ -39,7 +49,13 @@ export default function App() {
   const initialCartParam = initialQuery.get("cart") || "";
   const initialTabletParam = initialQuery.get("tablet") || "";
 
-  const [activeTab, setActiveTab] = useState(initialIsSignMode ? "classrooms" : "dashboard");
+  const [activeTab, setActiveTab] = useState(
+    initialMode === "single"
+      ? "tablets"
+      : initialMode === "sign"
+      ? "classrooms"
+      : "dashboard"
+  );
   const [signingCartId, setSigningCartId] = useState<string | null>(
     initialMode === "sign" ? initialCartParam : null
   );
@@ -52,6 +68,9 @@ export default function App() {
       : null
   );
   const [isStandaloneSign, setIsStandaloneSign] = useState(initialIsSignMode);
+  const [sharedVerifiedUser, setSharedVerifiedUser] = useState<VerifiedUser | null>(null);
+  const [repairTargetRow, setRepairTargetRow] = useState<SheetRow | null>(null);
+  const [showSingleLogs, setShowSingleLogs] = useState(false);
   const [tabletData, setTabletData] = useState<SheetRow[]>([]);
   const [cartData, setCartData] = useState<SheetRow[]>([]);
   const [logData, setLogData] = useState<SignLogRecord[]>([]);
@@ -313,10 +332,19 @@ export default function App() {
     setActiveTab("classrooms");
   };
 
+  const exitSingleBorrowMode = () => {
+    setSingleBorrowTarget(null);
+    if (isStandaloneSign) {
+      setIsStandaloneSign(false);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+    setActiveTab("tablets");
+  };
+
   const openSingleBorrow = (cartId = "", tabletId = "") => {
     setSigningCartId(null);
     setSingleBorrowTarget({ cartId, tabletId });
-    setActiveTab("classrooms");
+    setActiveTab("tablets");
   };
 
   // 若為掃 QR Code 進入的獨立簽領 / 單機借還模式，直接顯示乾淨的手機友善畫面
@@ -335,16 +363,10 @@ export default function App() {
             tabletData={tabletData}
             loading={loading}
             isStandalone={true}
-            onBack={exitSignMode}
-            onSwitchToCart={(cid) => {
-              setSingleBorrowTarget(null);
-              setSigningCartId(cid);
-              window.history.replaceState(
-                {},
-                "",
-                `${window.location.pathname}?mode=sign&cart=${encodeURIComponent(cid)}`
-              );
-            }}
+            initialUser={sharedVerifiedUser}
+            onUserVerified={setSharedVerifiedUser}
+            onUserReset={() => setSharedVerifiedUser(null)}
+            onBack={exitSingleBorrowMode}
             onSigned={fetchData}
           />
         ) : (
@@ -355,15 +377,6 @@ export default function App() {
             loading={loading}
             isStandalone={true}
             onBack={exitSignMode}
-            onSwitchToSingle={(cid) => {
-              setSigningCartId(null);
-              setSingleBorrowTarget({ cartId: cid });
-              window.history.replaceState(
-                {},
-                "",
-                `${window.location.pathname}?mode=single&cart=${encodeURIComponent(cid)}`
-              );
-            }}
             onSigned={fetchData}
           />
         )}
@@ -428,9 +441,25 @@ export default function App() {
                 數位學習平板系統
               </span>
               <span className="text-slate-300 hidden md:inline">/</span>
-              <span className="font-semibold text-slate-800 truncate">
-                {currentItem.label}
-              </span>
+              {activeTab === "tablets" && singleBorrowTarget !== null ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={exitSingleBorrowMode}
+                    className="text-slate-500 hover:text-teal-700 cursor-pointer truncate"
+                  >
+                    {currentItem.label}
+                  </button>
+                  <span className="text-slate-300">/</span>
+                  <span className="font-semibold text-slate-800 truncate">
+                    單機借還簽名
+                  </span>
+                </>
+              ) : (
+                <span className="font-semibold text-slate-800 truncate">
+                  {currentItem.label}
+                </span>
+              )}
             </div>
           </div>
 
@@ -490,27 +519,101 @@ export default function App() {
             />
           )}
 
-          {activeTab === "tablets" && (
-            <DataTable
-              title="全校載具清單"
-              allColumns={tabletColumns}
-              data={tabletData}
-              loading={loading}
-              error={error}
-              statusKey="設備狀態"
-              headerAction={
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-8 text-xs bg-amber-500 hover:bg-amber-600 text-white"
-                  onClick={() => openSingleBorrow()}
-                >
-                  <Tablet className="w-3.5 h-3.5 mr-1.5" />
-                  單機借還簽名
-                </Button>
-              }
-            />
-          )}
+          {activeTab === "tablets" &&
+            (singleBorrowTarget !== null ? (
+              <SingleBorrowView
+                initialCartId={singleBorrowTarget.cartId}
+                initialTabletId={singleBorrowTarget.tabletId}
+                cartData={cartData}
+                tabletData={tabletData}
+                loading={loading}
+                isStandalone={false}
+                initialUser={sharedVerifiedUser}
+                onUserVerified={setSharedVerifiedUser}
+                onUserReset={() => setSharedVerifiedUser(null)}
+                onBack={exitSingleBorrowMode}
+                onSigned={fetchData}
+              />
+            ) : (
+              <DataTable
+                title="全校載具清單"
+                allColumns={tabletColumns}
+                data={tabletData}
+                loading={loading}
+                error={error}
+                statusKey="設備狀態"
+                headerAction={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs bg-white/80 hover:bg-white border-slate-200 text-slate-700"
+                      onClick={() => setShowSingleLogs(true)}
+                    >
+                      <History className="w-3.5 h-3.5 mr-1.5 text-amber-600" />
+                      借還紀錄 ({singleLogData.length})
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-8 text-xs bg-amber-500 hover:bg-amber-600 text-white"
+                      onClick={() => openSingleBorrow()}
+                    >
+                      <Tablet className="w-3.5 h-3.5 mr-1.5" />
+                      單機借還簽名
+                    </Button>
+                  </div>
+                }
+                renderRowActions={(row) => {
+                  const tid = String(row["設備ID"] || "").trim();
+                  const cid = String(row["平板車ID"] || "").trim();
+                  const borrowed = isBorrowedStatus(row["設備狀態"]);
+                  const issue = isIssueStatus(row["設備狀態"]);
+                  return (
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={!borrowed && issue}
+                        title={
+                          !borrowed && issue
+                            ? "目前設備狀態為異常／損壞，無法外借"
+                            : borrowed
+                            ? "點擊進入單機歸還簽名"
+                            : "點擊進入單機外借簽名"
+                        }
+                        className={`h-7 px-2.5 text-xs rounded-lg font-medium ${
+                          borrowed
+                            ? "bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm"
+                            : issue
+                            ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                            : "bg-amber-500 hover:bg-amber-600 text-white shadow-sm"
+                        }`}
+                        onClick={() => openSingleBorrow(cid, tid)}
+                      >
+                        {borrowed ? "歸還" : "外借"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        title={
+                          issue
+                            ? "此設備已標記損壞／異常，點擊可再次送出報修單"
+                            : "快速報修並同步標記為損壞"
+                        }
+                        className="h-7 px-2.5 text-xs rounded-lg border-rose-300 text-rose-700 bg-white/85 hover:bg-rose-50 hover:text-rose-800"
+                        onClick={() => setRepairTargetRow(row)}
+                      >
+                        <Wrench className="w-3 h-3 mr-1" />
+                        報修
+                      </Button>
+                    </div>
+                  );
+                }}
+              />
+            ))}
 
           {activeTab === "carts" && (
             <DataTable
@@ -520,37 +623,11 @@ export default function App() {
               loading={loading}
               error={error}
               statusKey="狀態"
-              headerAction={
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-8 text-xs bg-amber-500 hover:bg-amber-600 text-white"
-                  onClick={() => openSingleBorrow()}
-                >
-                  <Tablet className="w-3.5 h-3.5 mr-1.5" />
-                  單機借還簽名
-                </Button>
-              }
             />
           )}
 
           {activeTab === "classrooms" &&
-            (singleBorrowTarget !== null ? (
-              <SingleBorrowView
-                initialCartId={singleBorrowTarget.cartId}
-                initialTabletId={singleBorrowTarget.tabletId}
-                cartData={cartData}
-                tabletData={tabletData}
-                loading={loading}
-                isStandalone={false}
-                onBack={exitSignMode}
-                onSwitchToCart={(cid) => {
-                  setSingleBorrowTarget(null);
-                  setSigningCartId(cid);
-                }}
-                onSigned={fetchData}
-              />
-            ) : signingCartId !== null ? (
+            (signingCartId !== null ? (
               <CartSignView
                 initialCartId={signingCartId}
                 cartData={cartData}
@@ -558,7 +635,6 @@ export default function App() {
                 loading={loading}
                 isStandalone={false}
                 onBack={exitSignMode}
-                onSwitchToSingle={(cid) => openSingleBorrow(cid)}
                 onSigned={fetchData}
               />
             ) : (
@@ -566,19 +642,32 @@ export default function App() {
                 cartData={cartData}
                 tabletData={tabletData}
                 logData={logData}
-                singleLogData={singleLogData}
                 loading={loading}
                 onStartSign={(cartId) => {
                   setSingleBorrowTarget(null);
                   setSigningCartId(cartId);
                 }}
-                onStartSingleBorrow={(cartId, tabletId) =>
-                  openSingleBorrow(cartId || "", tabletId || "")
-                }
               />
             ))}
         </div>
       </main>
+
+      <SingleBorrowLogsDialog
+        open={showSingleLogs}
+        onOpenChange={setShowSingleLogs}
+        singleLogData={singleLogData}
+        tabletData={tabletData}
+      />
+
+      <RepairModal
+        tabletRow={repairTargetRow}
+        cartData={cartData}
+        initialUser={sharedVerifiedUser}
+        onUserVerified={setSharedVerifiedUser}
+        onUserReset={() => setSharedVerifiedUser(null)}
+        onClose={() => setRepairTargetRow(null)}
+        onSuccess={fetchData}
+      />
     </div>
   );
 }

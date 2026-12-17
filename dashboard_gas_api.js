@@ -235,6 +235,30 @@ function doPost(e) {
       });
     }
 
+    // ── Action 4：平板報修，將【平板資料】該設備狀態標記為「損壞」 ──────
+    if (action === 'markTabletDamaged') {
+      const tabletSheet = ss.getSheetByName(CONFIG.SHEETS.TABLET);
+      if (!tabletSheet) {
+        return jsonOut({ status: 'error', message: '找不到【平板資料】工作表' });
+      }
+      const tabletId = String(payload.tabletId || '').trim();
+      if (!tabletId) {
+        return jsonOut({ status: 'error', message: '缺少設備ID' });
+      }
+
+      const updated = markTabletStatusById_(tabletSheet, tabletId, '損壞');
+      if (!updated) {
+        return jsonOut({ status: 'error', message: '在【平板資料】找不到設備ID：' + tabletId });
+      }
+
+      return jsonOut({
+        status: 'success',
+        tabletId,
+        newStatus: '損壞',
+        verifiedEmail: auth.email,
+      });
+    }
+
     return jsonOut({ status: 'error', message: '不支援的 action: ' + action });
   } catch (err) {
     return jsonOut({ status: 'error', message: err.toString() });
@@ -385,6 +409,28 @@ function updateTabletBorrowStatus_(tabletSheet, tabletIds, opts) {
       : (opts.returnNote ? `[歸還備註] ${opts.returnNote}` : '');
     tabletSheet.getRange(rowNum, idxBorrowNote + 1).setValue(nextBorrowNote);
   }
+}
+
+/**
+ * 依設備ID更新【平板資料】的設備狀態（供報修標記「損壞」使用，不動原本備註或外借備註）
+ */
+function markTabletStatusById_(tabletSheet, tabletId, nextStatus) {
+  const data = tabletSheet.getDataRange().getDisplayValues();
+  if (data.length <= 1) return false;
+
+  const headers = data[0].map((h) => String(h).trim());
+  const idxId = headers.indexOf('設備ID');
+  const idxStatus = headers.indexOf('設備狀態');
+  if (idxId === -1 || idxStatus === -1) return false;
+
+  const targetId = String(tabletId).trim();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][idxId]).trim() === targetId) {
+      tabletSheet.getRange(i + 1, idxStatus + 1).setValue(nextStatus);
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
