@@ -6,8 +6,10 @@ const CONFIG = {
   SIGNATURE_FOLDER_ID: '1FhZOfTO7kTJ5eMTkNEmpArC6uvSPAUtf',
 
   SHEETS: {
+    TABLET: '平板資料',
     CART: '平板車資料',
     LOG: '駐點簽領紀錄',
+    SINGLE_LOG: '單機借還紀錄',
     TEACHER: '班級導師對照',
   },
 };
@@ -85,7 +87,7 @@ function doPost(e) {
       });
     }
 
-    // ── Action 2：送出平板車駐點簽領 / 歸還 / 交接 ────────────
+    // ── Action 2：送出平板車駐點簽領 / 臨時借用 / 歸還 / 交接 ──────
     if (action === 'submitCartSign') {
       const logSheet = ss.getSheetByName(CONFIG.SHEETS.LOG);
       const cartSheet = ss.getSheetByName(CONFIG.SHEETS.CART);
@@ -107,15 +109,10 @@ function doPost(e) {
       }
 
       // 1. 簽名檔轉存 Google Drive
-      let sigUrl = '';
-      if (payload.signatureBase64) {
-        const rawBase64 = String(payload.signatureBase64).replace(/^data:image\/\w+;base64,/, '');
-        const safeName = `${now.slice(0, 10).replace(/\//g, '-')}_${cartId}_${classroom}_${teacherName}.png`;
-        const blob = Utilities.newBlob(Utilities.base64Decode(rawBase64), 'image/png', safeName);
-        const folder = DriveApp.getFolderById(CONFIG.SIGNATURE_FOLDER_ID);
-        const file = folder.createFile(blob);
-        sigUrl = file.getUrl();
-      }
+      const sigUrl = saveSignaturePng_(
+        payload.signatureBase64,
+        `${now.slice(0, 10).replace(/\//g, '-')}_${cartId}_${classroom}_${teacherName}.png`
+      );
 
       const rawKeyId = String(payload.keyId || '').trim();
       const safeKeyId = rawKeyId ? `'${rawKeyId}` : '';
@@ -160,12 +157,99 @@ function doPost(e) {
       });
     }
 
+    // ── Action 3：單台平板借出 / 歸還（寫紀錄 + 更新平板狀態與備註） ──
+    if (action === 'submitSingleBorrow') {
+      const singleSheet = ss.getSheetByName(CONFIG.SHEETS.SINGLE_LOG);
+      const tabletSheet = ss.getSheetByName(CONFIG.SHEETS.TABLET);
+      if (!singleSheet || !tabletSheet) {
+        return jsonOut({
+          status: 'error',
+          message: '找不到【單機借還紀錄】或【平板資料】，請先在 GAS 執行 setupSingleBorrowModule',
+        });
+      }
+
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      const actionType = String(payload.actionType || '單機借出').trim();
+      const borrowerName = String(payload.borrowerName || auth.name).trim();
+      const classroom = String(payload.classroom || '').trim();
+      const dueDate = String(payload.dueDate || '').trim();
+      const note = String(payload.note || '').trim();
+
+      if (items.length === 0 || !borrowerName || !classroom) {
+        return jsonOut({ status: 'error', message: '請至少選擇 1 台平板並填寫姓名與使用班級' });
+      }
+
+      const now = Utilities.formatDate(new Date(), 'GMT+8', 'yyyy/MM/dd HH:mm:ss');
+      const datePrefix = Utilities.formatDate(new Date(), 'GMT+8', 'yyyyMMdd-HHmmss');
+      const batchId = `ONE-${datePrefix}`;
+
+      const sigUrl = saveSignaturePng_(
+        payload.signatureBase64,
+        `${now.slice(0, 10).replace(/\//g, '-')}_SINGLE_${actionType}_${borrowerName}.png`
+      );
+
+      // 逐台寫入【單機借還紀錄】並準備批次更新【平板資料】
+      const tabletIds = [];
+      items.forEach((item, idx) => {
+        const tid = String(item.tabletId || '').trim();
+        const cid = String(item.cartId || '').trim();
+        const rawSlot = String(item.slot || '').trim();
+        const safeSlot = rawSlot ? `'${rawSlot}` : '';
+        if (!tid) return;
+
+        tabletIds.push(tid);
+        const recId = items.length > 1 ? `${batchId}-${idx + 1}` : batchId;
+        singleSheet.appendRow([
+          recId,
+          now,
+          actionType,
+          tid,
+          cid,
+          safeSlot,
+          borrowerName,
+          auth.email,
+          classroom,
+          dueDate,
+          sigUrl,
+          note,
+        ]);
+      });
+
+      const isBorrow = actionType === '單機借出';
+      const shortTime = now.slice(5, 16);
+      const borrowMemo = `[外借] ${borrowerName} (${classroom}) · ${shortTime}${dueDate ? ` · 預還 ${dueDate}` : ''}`;
+
+      updateTabletBorrowStatus_(tabletSheet, tabletIds, {
+        isBorrow,
+        borrowMemo,
+        returnNote: note,
+      });
+
+      return jsonOut({
+        status: 'success',
+        recordId: batchId,
+        timestamp: now,
+        verifiedEmail: auth.email,
+        sigUrl,
+        count: tabletIds.length,
+      });
+    }
+
     return jsonOut({ status: 'error', message: '不支援的 action: ' + action });
   } catch (err) {
     return jsonOut({ status: 'error', message: err.toString() });
   } finally {
     lock.releaseLock();
   }
+}
+
+function saveSignaturePng_(signatureBase64, fileName) {
+  if (!signatureBase64) return '';
+  const rawBase64 = String(signatureBase64).replace(/^data:image\/\w+;base64,/, '');
+  const blob = Utilities.newBlob(Utilities.base64Decode(rawBase64), 'image/png', fileName);
+  const folder = DriveApp.getFolderById(CONFIG.SIGNATURE_FOLDER_ID);
+  const file = folder.createFile(blob);
+  return file.getUrl();
 }
 
 function verifyGoogleToken_(idToken) {
@@ -221,41 +305,32 @@ function lookupTeacher_(ss, email) {
 }
 
 /**
- * 若不在導師對照表內，從簽領紀錄由新到舊找回該信箱曾填過的姓名
+ * 若不在導師對照表內，從簽領紀錄與單機借還紀錄由新到舊找回曾填過的姓名
  */
 function lookupNameFromLogs_(ss, email) {
-  const sheet = ss.getSheetByName(CONFIG.SHEETS.LOG);
-  if (!sheet || sheet.getLastRow() <= 1) return '';
-
-  const data = sheet.getDataRange().getDisplayValues();
-  const headers = data[0].map((h) => String(h).trim());
-  const idxEmail = headers.indexOf('驗證信箱');
-  const idxName = headers.indexOf('保管導師');
-  if (idxEmail === -1 || idxName === -1) return '';
-
   const target = email.trim().toLowerCase();
-  for (let i = data.length - 1; i >= 1; i--) {
-    if (String(data[i][idxEmail]).trim().toLowerCase() === target) {
-      const name = String(data[i][idxName]).trim();
-      if (name) return name;
+  const sources = [
+    { name: CONFIG.SHEETS.SINGLE_LOG, nameCol: '借用人' },
+    { name: CONFIG.SHEETS.LOG, nameCol: '保管導師' },
+  ];
+
+  for (const src of sources) {
+    const sheet = ss.getSheetByName(src.name);
+    if (!sheet || sheet.getLastRow() <= 1) continue;
+    const data = sheet.getDataRange().getDisplayValues();
+    const headers = data[0].map((h) => String(h).trim());
+    const idxEmail = headers.indexOf('驗證信箱');
+    const idxName = headers.indexOf(src.nameCol);
+    if (idxEmail === -1 || idxName === -1) continue;
+
+    for (let i = data.length - 1; i >= 1; i--) {
+      if (String(data[i][idxEmail]).trim().toLowerCase() === target) {
+        const name = String(data[i][idxName]).trim();
+        if (name) return name;
+      }
     }
   }
   return '';
-}
-
-/**
- * 一次性更新：替【駐點簽領紀錄】C 欄下拉選單補入「臨時借用」
- */
-function upgradeActionTypeValidation() {
-  const ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
-  const sheet = ss.getSheetByName(CONFIG.SHEETS.LOG);
-  if (!sheet) return;
-  const dataRows = sheet.getMaxRows() - 1;
-  const rule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(['領取駐點', '臨時借用', '學期歸還', '異動交接'], true)
-    .setAllowInvalid(false)
-    .build();
-  sheet.getRange(2, 3, dataRows, 1).setDataValidation(rule);
 }
 
 function updateCartStatus_(cartSheet, cartId, updates) {
@@ -278,6 +353,211 @@ function updateCartStatus_(cartSheet, cartId, updates) {
       break;
     }
   }
+}
+
+/**
+ * 同步更新【平板資料】設備狀態與備註（不動 平板車ID 與 平板位置編號）
+ */
+function updateTabletBorrowStatus_(tabletSheet, tabletIds, opts) {
+  const data = tabletSheet.getDataRange().getDisplayValues();
+  if (data.length <= 1) return;
+
+  const headers = data[0].map((h) => String(h).trim());
+  const idxId = headers.indexOf('設備ID');
+  const idxStatus = headers.indexOf('設備狀態');
+  const idxNote = headers.indexOf('備註');
+  if (idxId === -1 || idxStatus === -1) return;
+
+  const targetSet = new Set(tabletIds.map((id) => String(id).trim()));
+
+  for (let i = 1; i < data.length; i++) {
+    const rowId = String(data[i][idxId]).trim();
+    if (!targetSet.has(rowId)) continue;
+
+    const rowNum = i + 1;
+    tabletSheet.getRange(rowNum, idxStatus + 1).setValue(opts.isBorrow ? '外借中' : '正常');
+
+    if (idxNote !== -1) {
+      const prevNote = String(data[i][idxNote] || '').trim();
+      // 清除舊的 [外借] ... 段落，避免重複疊加
+      const cleanedPrev = prevNote.replace(/\[外借\][^|｜\n]*(?:[|｜][^|\n]*)*/g, '').trim();
+      const nextNote = opts.isBorrow
+        ? [opts.borrowMemo, cleanedPrev].filter(Boolean).join('；')
+        : [cleanedPrev, opts.returnNote ? `[歸還備註] ${opts.returnNote}` : '']
+            .filter(Boolean)
+            .join('；');
+      tabletSheet.getRange(rowNum, idxNote + 1).setValue(nextNote);
+    }
+  }
+}
+
+/**
+ * 一次性初始化（可重複執行）：
+ * 1. 建立【單機借還紀錄】工作表
+ * 2. 在【平板車資料】新增「單機外借」跨表自動統計欄
+ * 3. 為【平板資料】與【平板車資料】設定條件式格式自動變色規則
+ */
+function setupSingleBorrowModule() {
+  const ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+
+  // 1. 建立【單機借還紀錄】工作表
+  const singleHeaders = [
+    '紀錄ID',
+    '借還時間',
+    '動作類型',
+    '設備ID',
+    '所屬平板車ID',
+    '位置編號',
+    '借用人',
+    '驗證信箱',
+    '班級用途',
+    '預計歸還',
+    '簽名檔連結',
+    '備註',
+  ];
+  const singleWidths = [165, 160, 105, 110, 110, 95, 110, 220, 130, 120, 250, 220];
+
+  let singleSheet = ss.getSheetByName(CONFIG.SHEETS.SINGLE_LOG);
+  if (!singleSheet) {
+    singleSheet = ss.insertSheet(CONFIG.SHEETS.SINGLE_LOG);
+  }
+  if (singleSheet.getLastRow() === 0) {
+    if (singleSheet.getMaxColumns() > singleHeaders.length) {
+      singleSheet.deleteColumns(singleHeaders.length + 1, singleSheet.getMaxColumns() - singleHeaders.length);
+    } else if (singleSheet.getMaxColumns() < singleHeaders.length) {
+      singleSheet.insertColumnsAfter(singleSheet.getMaxColumns(), singleHeaders.length - singleSheet.getMaxColumns());
+    }
+    singleSheet
+      .getRange(1, 1, 1, singleHeaders.length)
+      .setValues([singleHeaders])
+      .setBackground('#b45309')
+      .setFontColor('#ffffff')
+      .setFontWeight('bold')
+      .setHorizontalAlignment('center')
+      .setVerticalAlignment('middle');
+    singleSheet.setRowHeight(1, 34);
+    singleSheet.setFrozenRows(1);
+    singleWidths.forEach((w, idx) => singleSheet.setColumnWidth(idx + 1, w));
+
+    const dataRows = singleSheet.getMaxRows() - 1;
+    const rule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['單機借出', '單機歸還'], true)
+      .setAllowInvalid(false)
+      .build();
+    singleSheet.getRange(2, 3, dataRows, 1).setDataValidation(rule);
+    singleSheet.getRange(2, 2, dataRows, 1).setNumberFormat('yyyy/mm/dd hh:mm:ss');
+  }
+
+  // 2. 取得【平板資料】欄位字母並設定變色條件式格式
+  const tabletSheet = ss.getSheetByName(CONFIG.SHEETS.TABLET);
+  const cartSheet = ss.getSheetByName(CONFIG.SHEETS.CART);
+  if (!tabletSheet || !cartSheet) {
+    throw new Error('找不到【平板資料】或【平板車資料】工作表');
+  }
+
+  const tabletHeaders = tabletSheet.getRange(1, 1, 1, tabletSheet.getLastColumn()).getDisplayValues()[0].map((h) => String(h).trim());
+  const tCartColIdx = tabletHeaders.indexOf('平板車ID');
+  const tStatusColIdx = tabletHeaders.indexOf('設備狀態');
+  if (tCartColIdx === -1 || tStatusColIdx === -1) {
+    throw new Error('【平板資料】缺少 平板車ID 或 設備狀態 欄位');
+  }
+  const tCartColLetter = colToLetter_(tCartColIdx + 1);
+  const tStatusColLetter = colToLetter_(tStatusColIdx + 1);
+
+  const tabletRange = tabletSheet.getRange(2, 1, Math.max(tabletSheet.getMaxRows() - 1, 1), tabletSheet.getLastColumn());
+  const borrowFormula = `=REGEXMATCH($${tStatusColLetter}2, "外借|借出")`;
+  const issueFormula = `=REGEXMATCH($${tStatusColLetter}2, "缺機|損壞|故障|維修")`;
+
+  applyConditionalRules_(tabletSheet, [
+    SpreadsheetApp.newConditionalFormatRule()
+      .whenFormulaSatisfied(borrowFormula)
+      .setBackground('#fef3c7')
+      .setFontColor('#9a3412')
+      .setBold(true)
+      .setRanges([tabletRange])
+      .build(),
+    SpreadsheetApp.newConditionalFormatRule()
+      .whenFormulaSatisfied(issueFormula)
+      .setBackground('#ffe4e6')
+      .setFontColor('#9f1239')
+      .setRanges([tabletRange])
+      .build(),
+  ], [borrowFormula, issueFormula]);
+
+  // 3. 在【平板車資料】新增/更新「單機外借」連動公式欄與變色規則
+  const cartHeaders = cartSheet.getRange(1, 1, 1, cartSheet.getLastColumn()).getDisplayValues()[0].map((h) => String(h).trim());
+  const cIdColIdx = cartHeaders.indexOf('平板車ID編號');
+  if (cIdColIdx === -1) {
+    throw new Error('【平板車資料】缺少 平板車ID編號 欄位');
+  }
+  const cIdColLetter = colToLetter_(cIdColIdx + 1);
+
+  let cLoanColIdx = cartHeaders.indexOf('單機外借');
+  if (cLoanColIdx === -1) {
+    cLoanColIdx = cartSheet.getLastColumn();
+    cartSheet.insertColumnAfter(cLoanColIdx);
+    const headerCell = cartSheet.getRange(1, cLoanColIdx + 1);
+    headerCell.setValue('單機外借').setFontWeight('bold').setHorizontalAlignment('center');
+    cartSheet.setColumnWidth(cLoanColIdx + 1, 125);
+  }
+  const cLoanColLetter = colToLetter_(cLoanColIdx + 1);
+
+  // 清除該欄舊值後寫入自動延伸的 MAP + COUNTIFS 公式
+  const clearRows = Math.max(cartSheet.getMaxRows() - 1, 1);
+  cartSheet.getRange(2, cLoanColIdx + 1, clearRows, 1).clearContent();
+  const mapFormula = `=MAP(${cIdColLetter}2:${cIdColLetter}, LAMBDA(id, IF(id="", "", IF(COUNTIFS('${CONFIG.SHEETS.TABLET}'!$${tCartColLetter}:$${tCartColLetter}, id, '${CONFIG.SHEETS.TABLET}'!$${tStatusColLetter}:$${tStatusColLetter}, "*外借*")>0, "外借中 " & COUNTIFS('${CONFIG.SHEETS.TABLET}'!$${tCartColLetter}:$${tCartColLetter}, id, '${CONFIG.SHEETS.TABLET}'!$${tStatusColLetter}:$${tStatusColLetter}, "*外借*") & " 台", ""))))`;
+  cartSheet.getRange(2, cLoanColIdx + 1).setFormula(mapFormula);
+
+  const cartRange = cartSheet.getRange(2, 1, clearRows, cartSheet.getLastColumn());
+  const cartLoanFormula = `=$${cLoanColLetter}2<>""`;
+  applyConditionalRules_(cartSheet, [
+    SpreadsheetApp.newConditionalFormatRule()
+      .whenFormulaSatisfied(cartLoanFormula)
+      .setBackground('#ffedd5')
+      .setFontColor('#9a3412')
+      .setBold(true)
+      .setRanges([cartRange])
+      .build(),
+  ], [cartLoanFormula]);
+
+  Logger.log('單機借還模組與條件式格式變色規則初始化完成');
+}
+
+function applyConditionalRules_(sheet, newRules, managedFormulas) {
+  const existing = sheet.getConditionalFormatRules().filter((r) => {
+    const cond = r.getBooleanCondition();
+    if (!cond) return true;
+    const vals = cond.getCriteriaValues() || [];
+    return !vals.some((v) => managedFormulas.includes(String(v)));
+  });
+  // 新規則置於最前優先權最高
+  sheet.setConditionalFormatRules([...newRules, ...existing]);
+}
+
+function colToLetter_(colNum) {
+  let letter = '';
+  let n = colNum;
+  while (n > 0) {
+    const mod = (n - 1) % 26;
+    letter = String.fromCharCode(65 + mod) + letter;
+    n = Math.floor((n - mod) / 26);
+  }
+  return letter;
+}
+
+/**
+ * 一次性更新：替【駐點簽領紀錄】C 欄下拉選單補入「臨時借用」
+ */
+function upgradeActionTypeValidation() {
+  const ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.LOG);
+  if (!sheet) return;
+  const dataRows = sheet.getMaxRows() - 1;
+  const rule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(['領取駐點', '臨時借用', '學期歸還', '異動交接'], true)
+    .setAllowInvalid(false)
+    .build();
+  sheet.getRange(2, 3, dataRows, 1).setDataValidation(rule);
 }
 
 function jsonOut(obj) {

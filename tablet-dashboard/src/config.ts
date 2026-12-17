@@ -3,6 +3,7 @@ export const API_URL =
 export const TABLET_SHEET = "平板資料";
 export const CART_SHEET = "平板車資料";
 export const LOG_SHEET = "駐點簽領紀錄";
+export const SINGLE_LOG_SHEET = "單機借還紀錄";
 
 export const GOOGLE_CLIENT_ID =
   "262853581516-ljpub79d54dcesuoreqlk3039hdmg58a.apps.googleusercontent.com";

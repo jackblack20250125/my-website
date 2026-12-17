@@ -27,6 +27,7 @@ export const tabletColumns: ColDef[] = [
   { key: "設備序號",     label: "設備序號",     defaultVisible: false, filterable: false },
   { key: "MAC位址",      label: "MAC位址",      defaultVisible: false, filterable: false },
   { key: "平板車ID",     label: "平板車ID",     defaultVisible: true,  filterable: true  },
+  { key: "平板位置編號", label: "位置編號",     defaultVisible: true,  filterable: true  },
   { key: "入校年度",     label: "入校年度",     defaultVisible: false, filterable: true  },
   { key: "購買日期",     label: "購買日期",     defaultVisible: false, filterable: false },
   { key: "保固到期日",   label: "保固到期日",   defaultVisible: false, filterable: false },
@@ -46,6 +47,7 @@ export const cartColumns: ColDef[] = [
   { key: "位置編號",     label: "位置編號",   defaultVisible: true,  filterable: true  },
   { key: "管理者",       label: "管理者",     defaultVisible: true,  filterable: true  },
   { key: "狀態",         label: "狀態",       defaultVisible: true,  filterable: true  },
+  { key: "單機外借",     label: "單機外借",   defaultVisible: true,  filterable: true  },
   { key: "入校年度",     label: "入校年度",   defaultVisible: false, filterable: true  },
   { key: "相關計畫",     label: "相關計畫",   defaultVisible: true,  filterable: true  },
   { key: "過保年限",     label: "過保年限",   defaultVisible: false, filterable: false },
@@ -67,6 +69,22 @@ export interface SignLogRecord {
   設備數量: string;
   設備ID快照: string;
   配件檢查: string;
+  簽名檔連結: string;
+  備註: string;
+}
+
+export interface SingleBorrowRecord {
+  _rowId?: string;
+  紀錄ID: string;
+  借還時間: string;
+  動作類型: string;
+  設備ID: string;
+  所屬平板車ID: string;
+  位置編號: string;
+  借用人: string;
+  驗證信箱: string;
+  班級用途: string;
+  預計歸還: string;
   簽名檔連結: string;
   備註: string;
 }

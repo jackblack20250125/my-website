@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, type ReactNode } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -16,16 +16,17 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Search, LayoutGrid, ArrowUpDown, ArrowUp, ArrowDown, X, ChevronDown } from "lucide-react";
-import type { ColDef } from "@/types";
+import type { ColDef, SheetRow } from "@/types";
 import { formatKeyId } from "@/lib/utils";
 
 interface DataTableProps {
   title: string;
   allColumns: ColDef[];
-  data: any[];
+  data: SheetRow[];
   loading: boolean;
   error: string | null;
   statusKey: string;
+  headerAction?: ReactNode;
 }
 
 export default function DataTable({
@@ -35,6 +36,7 @@ export default function DataTable({
   loading,
   error,
   statusKey,
+  headerAction,
 }: DataTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [filters, setFilters] = useState<Record<string, string[]>>({});
@@ -113,10 +115,10 @@ export default function DataTable({
       ["在庫", "可借用", "正常", "正常使用"].some((s) => String(d[statusKey] || "").includes(s))
     ).length;
     const inUse = processed.filter((d) =>
-      ["借出", "借出中", "出借"].some((s) => String(d[statusKey] || "").includes(s))
+      ["借出", "借出中", "出借", "外借"].some((s) => String(d[statusKey] || "").includes(s))
     ).length;
     const bad = processed.filter((d) =>
-      ["維修", "報廢", "損壞", "故障"].some((s) => String(d[statusKey] || "").includes(s))
+      ["維修", "報廢", "損壞", "故障", "缺機"].some((s) => String(d[statusKey] || "").includes(s))
     ).length;
     return { total, good, inUse, bad };
   }, [processed, statusKey]);
@@ -137,8 +139,8 @@ export default function DataTable({
               </Badge>
             )}
             {filteredStats.inUse > 0 && (
-              <Badge className="text-xs bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 font-normal">
-                借出 {filteredStats.inUse}
+              <Badge className="text-xs bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200 font-normal">
+                外借/借出 {filteredStats.inUse}
               </Badge>
             )}
             {filteredStats.bad > 0 && (
@@ -163,8 +165,9 @@ export default function DataTable({
             )}
           </div>
 
-          {/* 右側操作：清除按鈕、搜尋、顯示欄位選單 */}
+          {/* 右側操作：清除按鈕、搜尋、顯示欄位選單、外部操作按鈕 */}
           <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto">
+            {headerAction}
             {hasFilter && (
               <Button
                 variant="ghost"
@@ -401,15 +404,49 @@ export default function DataTable({
                 </TableCell>
               </TableRow>
             ) : (
-              processed.map((row, i) => (
+              processed.map((row, i) => {
+                const rowStatusVal = String(row[statusKey] ?? "").trim();
+                const hasSingleLoan = String(row["單機外借"] ?? "").trim() !== "";
+                const isRowBorrowed =
+                  hasSingleLoan ||
+                  rowStatusVal.includes("外借") ||
+                  rowStatusVal.includes("借出");
+                const isRowIssue =
+                  rowStatusVal.includes("維修") ||
+                  rowStatusVal.includes("報廢") ||
+                  rowStatusVal.includes("故障") ||
+                  rowStatusVal.includes("損壞") ||
+                  rowStatusVal.includes("缺機");
+
+                return (
                 <TableRow
                   key={row._rowId || `${row["設備ID"] || row["平板車ID編號"] || "row"}_${row["平板車ID"] || ""}_${i}`}
-                  className="hover:bg-blue-50/40 transition-colors border-b border-slate-100 text-xs text-slate-700"
+                  className={`transition-colors border-b text-xs ${
+                    isRowBorrowed
+                      ? "bg-amber-100/80 hover:bg-amber-200/75 border-amber-200 text-amber-950 font-medium"
+                      : isRowIssue
+                      ? "bg-rose-100/75 hover:bg-rose-200/70 border-rose-200 text-rose-950"
+                      : "hover:bg-blue-50/40 border-slate-100 text-slate-700"
+                  }`}
                 >
                   {allColumns.map((c) => {
                     if (!visibleColumns[c.key]) return null;
                     const val = String(row[c.key] ?? "").trim();
+                    if (c.key === "單機外借") {
+                      return (
+                        <TableCell key={c.key} className="whitespace-nowrap py-2.5">
+                          {val ? (
+                            <Badge className="text-xs font-semibold bg-amber-500 text-white border-0">
+                              {val}
+                            </Badge>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </TableCell>
+                      );
+                    }
                     if (c.key === "設備狀態" || c.key === "狀態") {
+                      const isExternalLoan = val.includes("外借");
                       const isGood =
                         val.includes("在庫") ||
                         val === "可借用" ||
@@ -423,17 +460,20 @@ export default function DataTable({
                         val.includes("維修") ||
                         val.includes("報廢") ||
                         val.includes("故障") ||
-                        val.includes("損壞");
+                        val.includes("損壞") ||
+                        val.includes("缺機");
                       return (
                         <TableCell key={c.key} className="whitespace-nowrap py-2.5">
                           <Badge
                             className={`text-xs font-normal ${
-                              isGood
+                              isExternalLoan
+                                ? "bg-amber-600 text-white border-0 font-semibold"
+                                : isGood
                                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                                 : isInUse
                                 ? "bg-blue-50 text-blue-700 border-blue-200"
                                 : isBad
-                                ? "bg-amber-50 text-amber-700 border-amber-200"
+                                ? "bg-rose-100 text-rose-800 border-rose-300"
                                 : "bg-slate-100 text-slate-700 border-slate-200"
                             }`}
                           >
@@ -450,7 +490,8 @@ export default function DataTable({
                     );
                   })}
                 </TableRow>
-              ))
+                );
+              })
             )}
           </TableBody>
         </Table>

@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef } from "react";
 import { QRCodeCanvas } from "qrcode.react";
-import type { SignLogRecord, SheetRow } from "@/types";
+import type { SignLogRecord, SingleBorrowRecord, SheetRow } from "@/types";
 import { formatKeyId } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -56,16 +56,25 @@ interface ClassroomViewProps {
   cartData: SheetRow[];
   tabletData: SheetRow[];
   logData: SignLogRecord[];
+  singleLogData: SingleBorrowRecord[];
   loading: boolean;
   onStartSign: (cartId: string) => void;
+  onStartSingleBorrow: (cartId?: string, tabletId?: string) => void;
+}
+
+function isBorrowedStatus(status: unknown): boolean {
+  const s = String(status || "");
+  return s.includes("外借") || s.includes("借出");
 }
 
 export default function ClassroomView({
   cartData,
   tabletData,
   logData,
+  singleLogData,
   loading,
   onStartSign,
+  onStartSingleBorrow,
 }: ClassroomViewProps) {
   const [cartFilter, setCartFilter] = useState<"all" | "stationed" | "standby">("all");
   const [showStandby, setShowStandby] = useState(true);
@@ -73,11 +82,15 @@ export default function ClassroomView({
   const [managerFilter, setManagerFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [cartSearch, setCartSearch] = useState("");
+  const [logTab, setLogTab] = useState<"cart" | "single">("cart");
   const [logSearch, setLogSearch] = useState("");
   const [actionFilter, setActionFilter] = useState<string>("all");
+  const [singleActionFilter, setSingleActionFilter] = useState<string>("all");
+  const [singleLogSearch, setSingleLogSearch] = useState("");
 
   // QR Code 彈窗狀態
   const [qrCartId, setQrCartId] = useState<string | null>(null);
+  const [qrMode, setQrMode] = useState<"sign" | "single">("sign");
   const [copied, setCopied] = useState(false);
   const qrWrapRef = useRef<HTMLDivElement | null>(null);
 
@@ -85,10 +98,13 @@ export default function ClassroomView({
   const [snapshotLog, setSnapshotLog] = useState<SignLogRecord | null>(null);
   const [showMatchedList, setShowMatchedList] = useState(false);
 
-  // 設備ID反查表與依平板車分組的目前設備清單
-  const { tabletById, tabletsByCart } = useMemo(() => {
+  // 設備ID反查表、依平板車分組清單、與單機外借清單
+  const { tabletById, tabletsByCart, borrowedTablets, borrowedTabletsByCart } = useMemo(() => {
     const byId: Record<string, SheetRow> = {};
     const byCart: Record<string, SheetRow[]> = {};
+    const borrowed: SheetRow[] = [];
+    const borrowedByCart: Record<string, SheetRow[]> = {};
+
     tabletData.forEach((t) => {
       const id = String(t["設備ID"] || "").trim();
       const cid = String(t["平板車ID"] || "").trim();
@@ -97,8 +113,20 @@ export default function ClassroomView({
         if (!byCart[cid]) byCart[cid] = [];
         byCart[cid].push(t);
       }
+      if (isBorrowedStatus(t["設備狀態"])) {
+        borrowed.push(t);
+        if (cid) {
+          if (!borrowedByCart[cid]) borrowedByCart[cid] = [];
+          borrowedByCart[cid].push(t);
+        }
+      }
     });
-    return { tabletById: byId, tabletsByCart: byCart };
+    return {
+      tabletById: byId,
+      tabletsByCart: byCart,
+      borrowedTablets: borrowed,
+      borrowedTabletsByCart: borrowedByCart,
+    };
   }, [tabletData]);
 
   // 共用：比對某筆簽領快照與目前該車實際設備
@@ -288,14 +316,41 @@ export default function ClassroomView({
     });
   }, [sortedLogs, actionFilter, logSearch]);
 
-  const buildSignUrl = (cartId: string) => {
+  // 過濾後的單機借還紀錄表
+  const sortedSingleLogs = useMemo(() => {
+    return [...singleLogData].sort((a, b) =>
+      String(b["借還時間"] || "").localeCompare(String(a["借還時間"] || ""))
+    );
+  }, [singleLogData]);
+
+  const filteredSingleLogs = useMemo(() => {
+    const q = singleLogSearch.trim().toLowerCase();
+    return sortedSingleLogs.filter((log) => {
+      if (singleActionFilter !== "all" && log["動作類型"] !== singleActionFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return [
+        log["紀錄ID"],
+        log["設備ID"],
+        log["所屬平板車ID"],
+        log["位置編號"],
+        log["借用人"],
+        log["驗證信箱"],
+        log["班級用途"],
+        log["備註"],
+      ].some((v) => String(v || "").toLowerCase().includes(q));
+    });
+  }, [sortedSingleLogs, singleActionFilter, singleLogSearch]);
+
+  const buildSignUrl = (cartId: string, mode: "sign" | "single" = qrMode) => {
     const base = `${window.location.origin}${window.location.pathname}`;
-    return `${base}?mode=sign&cart=${encodeURIComponent(cartId)}`;
+    return `${base}?mode=${mode}&cart=${encodeURIComponent(cartId)}`;
   };
 
   const handleCopyUrl = async (cartId: string) => {
     try {
-      await navigator.clipboard.writeText(buildSignUrl(cartId));
+      await navigator.clipboard.writeText(buildSignUrl(cartId, qrMode));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -327,15 +382,25 @@ export default function ClassroomView({
     ctx.fillStyle = "#0f172a";
     ctx.font = "bold 20px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`平板車 ${cartId}${keyNo ? ` · 鑰匙 ${keyNo}` : ""}`, out.width / 2, srcCanvas.height + pad + 30);
+    ctx.fillText(
+      `平板車 ${cartId}${keyNo ? ` · 鑰匙 ${keyNo}` : ""}`,
+      out.width / 2,
+      srcCanvas.height + pad + 30
+    );
 
     ctx.fillStyle = "#64748b";
     ctx.font = "13px sans-serif";
-    ctx.fillText("掃描進行電子簽領 / 歸還 / 設備核對", out.width / 2, srcCanvas.height + pad + 54);
+    ctx.fillText(
+      qrMode === "single"
+        ? "掃描進行【單台平板】借出 / 歸還簽名"
+        : "掃描進行【整車】電子簽領 / 歸還 / 核對",
+      out.width / 2,
+      srcCanvas.height + pad + 54
+    );
 
     const a = document.createElement("a");
     a.href = out.toDataURL("image/png");
-    a.download = `QR_${cartId}.png`;
+    a.download = `QR_${cartId}_${qrMode}.png`;
     a.click();
   };
 
@@ -357,15 +422,25 @@ export default function ClassroomView({
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className={borrowedTablets.length > 0 ? "ring-2 ring-amber-400/80 bg-amber-50/75" : ""}>
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <div className="text-xs text-slate-500">駐點中載具總數</div>
-              <div className="text-2xl font-black text-slate-800 mt-1">
-                {loading ? <Skeleton className="h-7 w-12" /> : summary.stationedTablets}
+              <div className="text-xs text-slate-500">單機外借中台數</div>
+              <div
+                className={`text-2xl font-black mt-1 ${
+                  borrowedTablets.length > 0 ? "text-amber-600" : "text-slate-800"
+                }`}
+              >
+                {loading ? <Skeleton className="h-7 w-12" /> : borrowedTablets.length}
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-700 flex items-center justify-center">
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                borrowedTablets.length > 0
+                  ? "bg-amber-500 text-white shadow-sm"
+                  : "bg-blue-500/15 text-blue-700"
+              }`}
+            >
               <Tablet className="w-5 h-5" />
             </div>
           </CardContent>
@@ -414,6 +489,72 @@ export default function ClassroomView({
         </Card>
       </div>
 
+      {/* ── 1.5 單機外借中即時警示條（有單台外借時才出現） ─────────── */}
+      {borrowedTablets.length > 0 && (
+        <Card className="ring-2 ring-amber-400/80 bg-amber-50/85 border-amber-300">
+          <CardHeader className="py-3 px-4 sm:px-5 border-b border-amber-200/70 flex flex-row flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
+              <CardTitle className="text-sm font-bold text-amber-950">
+                目前單機外借中（{borrowedTablets.length} 台）
+              </CardTitle>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              className="h-8 text-xs rounded-xl bg-amber-600 hover:bg-amber-700 text-white"
+              onClick={() => onStartSingleBorrow()}
+            >
+              <PenTool className="w-3.5 h-3.5 mr-1" />
+              單機借出 / 歸還簽名
+            </Button>
+          </CardHeader>
+          <CardContent className="p-3 sm:p-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {borrowedTablets.map((t) => {
+                const tid = String(t["設備ID"] || "").trim();
+                const cid = String(t["平板車ID"] || "").trim();
+                const slot = String(t["平板位置編號"] || "").trim();
+                return (
+                  <div
+                    key={t._rowId || tid}
+                    className="rounded-xl bg-white/85 border border-amber-300 px-3 py-2 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white font-mono">
+                          {cid || "未歸屬"}
+                        </span>
+                        <span className="font-mono">
+                          {slot ? `#${slot}` : tid}
+                        </span>
+                        <span className="font-normal text-slate-600 truncate">
+                          {t["型號"] || t["設備類型"] || ""}
+                        </span>
+                      </div>
+                      {t["備註"] && (
+                        <div className="text-xs text-amber-800 truncate mt-0.5">
+                          {String(t["備註"])}
+                        </div>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 text-xs rounded-lg border-amber-400 text-amber-900 hover:bg-amber-100 shrink-0"
+                      onClick={() => onStartSingleBorrow(cid, tid)}
+                    >
+                      歸還
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* ── 2. 各平板車駐點狀態與 QR Code 產製 ─────────────────────── */}
       <Card>
         <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-white/60 space-y-3">
@@ -429,6 +570,16 @@ export default function ClassroomView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 px-3 text-xs rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-sm"
+                onClick={() => onStartSingleBorrow()}
+              >
+                <Tablet className="w-3.5 h-3.5 mr-1.5" />
+                單機借還簽名
+              </Button>
+
               <div className="inline-flex rounded-xl ios-glass-subtle p-0.5 text-xs">
                 <button
                   type="button"
@@ -575,6 +726,8 @@ export default function ClassroomView({
                         const keyNo = formatKeyId(cart["鑰匙編號"]);
                         const status = String(cart["狀態"] || "");
                         const liveCount = (tabletsByCart[cid] || []).length;
+                        const borrowedInCart = borrowedTabletsByCart[cid] || [];
+                        const hasBorrowed = borrowedInCart.length > 0;
                         const latest = latestLogByCart[cid];
                         const latestDiff =
                           latest && latest["動作類型"] !== "學期歸還"
@@ -590,20 +743,24 @@ export default function ClassroomView({
                         return (
                           <div
                             key={cart._rowId || cid}
-                            className="rounded-2xl p-4 flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 ios-glass-card ring-1 ring-teal-400/60 border-l-4 border-l-teal-500"
+                            className={`rounded-2xl p-4 flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 ios-glass-card ${
+                              hasBorrowed
+                                ? "bg-amber-50/85 ring-2 ring-amber-400/85 border-l-4 border-l-amber-500"
+                                : "ring-1 ring-teal-400/60 border-l-4 border-l-teal-500"
+                            }`}
                           >
                             <div className="space-y-3">
                               {/* 最上方放大強調：位置 + 保管 */}
                               <div className="flex items-start justify-between gap-2">
                                 <div className="space-y-1 min-w-0">
                                   <div className="flex items-center gap-1.5 text-lg sm:text-xl font-black text-slate-900 tracking-tight leading-snug">
-                                    <MapPin className="w-4 h-4 text-teal-600 shrink-0" />
+                                    <MapPin className={`w-4 h-4 shrink-0 ${hasBorrowed ? "text-amber-600" : "text-teal-600"}`} />
                                     <span className="truncate">
                                       {cart["所在位置"] || "未指定位置"}
                                     </span>
                                   </div>
-                                  <div className="flex items-center gap-1.5 text-sm sm:text-base font-bold text-teal-800 leading-tight">
-                                    <User className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                                  <div className={`flex items-center gap-1.5 text-sm sm:text-base font-bold leading-tight ${hasBorrowed ? "text-amber-900" : "text-teal-800"}`}>
+                                    <User className={`w-3.5 h-3.5 shrink-0 ${hasBorrowed ? "text-amber-600" : "text-teal-600"}`} />
                                     <span className="truncate">
                                       保管：{cart["管理者"] || "未指定"}
                                     </span>
@@ -615,7 +772,7 @@ export default function ClassroomView({
                                 </Badge>
                               </div>
 
-                              {/* 次要識別：車號、鑰匙編號、綁定台數 */}
+                              {/* 次要識別：車號、鑰匙編號、綁定台數、單機外借警示 */}
                               <div className="flex flex-wrap items-center gap-1.5 text-xs">
                                 <span className="px-2 py-0.5 rounded-lg bg-slate-900/5 border border-slate-900/10 font-mono font-bold text-slate-800">
                                   車號 {cid}
@@ -629,6 +786,25 @@ export default function ClassroomView({
                                 <span className="px-2 py-0.5 rounded-lg bg-slate-900/5 text-slate-700 font-medium">
                                   {liveCount} 台
                                 </span>
+                                {hasBorrowed && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onStartSingleBorrow(cid)}
+                                    className="px-2 py-0.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold flex items-center gap-1 shadow-sm transition-colors"
+                                    title="點擊前往單機借還管理"
+                                  >
+                                    <Tablet className="w-3 h-3" />
+                                    單機外借 {borrowedInCart.length} 台（
+                                    {borrowedInCart
+                                      .map((t) =>
+                                        t["平板位置編號"]
+                                          ? `#${t["平板位置編號"]}`
+                                          : String(t["設備ID"] || "")
+                                      )
+                                      .join(", ")}
+                                    ）
+                                  </button>
+                                )}
                                 {hasMismatch && latest && (
                                   <button
                                     type="button"
@@ -669,19 +845,33 @@ export default function ClassroomView({
                               )}
                             </div>
 
-                            <div className="flex items-center gap-2 pt-2 border-t border-white/60">
+                            <div className="flex items-center gap-1.5 pt-2 border-t border-white/60">
                               <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className="flex-1 h-8 text-xs rounded-xl bg-white/65 border-white/80 hover:bg-white"
+                                className="h-8 px-2.5 text-xs rounded-xl bg-white/65 border-white/80 hover:bg-white"
                                 onClick={() => {
                                   setCopied(false);
+                                  setQrMode("sign");
                                   setQrCartId(cid);
                                 }}
                               >
-                                <QrCode className="w-3.5 h-3.5 mr-1.5 text-slate-600" />
-                                QR Code
+                                <QrCode className="w-3.5 h-3.5 mr-1 text-slate-600" />
+                                QR
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                className={`h-8 px-2.5 text-xs rounded-xl ${
+                                  hasBorrowed
+                                    ? "bg-amber-500 hover:bg-amber-600 text-white font-semibold"
+                                    : "bg-white/75 hover:bg-white text-slate-700 border border-slate-200"
+                                }`}
+                                onClick={() => onStartSingleBorrow(cid)}
+                              >
+                                <Tablet className="w-3.5 h-3.5 mr-1" />
+                                {hasBorrowed ? `歸還(${borrowedInCart.length})` : "單借"}
                               </Button>
                               <Button
                                 type="button"
@@ -689,7 +879,7 @@ export default function ClassroomView({
                                 className="flex-1 h-8 text-xs rounded-xl bg-gradient-to-r from-teal-500 to-cyan-600 hover:from-teal-600 hover:to-cyan-700 text-white shadow-md shadow-teal-500/20"
                                 onClick={() => onStartSign(cid)}
                               >
-                                <PenTool className="w-3.5 h-3.5 mr-1.5" />
+                                <PenTool className="w-3.5 h-3.5 mr-1" />
                                 歸還 / 交接
                               </Button>
                             </div>
@@ -740,16 +930,22 @@ export default function ClassroomView({
                         const keyNo = formatKeyId(cart["鑰匙編號"]);
                         const status = String(cart["狀態"] || "");
                         const liveCount = (tabletsByCart[cid] || []).length;
+                        const borrowedInCart = borrowedTabletsByCart[cid] || [];
+                        const hasBorrowed = borrowedInCart.length > 0;
 
                         return (
                           <div
                             key={cart._rowId || cid}
-                            className="rounded-xl px-3.5 py-2.5 ios-glass-subtle hover:bg-white/75 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                            className={`rounded-xl px-3.5 py-2.5 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                              hasBorrowed
+                                ? "bg-amber-100/85 border border-amber-300 ring-1 ring-amber-400/70 hover:bg-amber-100"
+                                : "ios-glass-subtle hover:bg-white/75"
+                            }`}
                           >
                             <div className="min-w-0 space-y-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-bold text-sm text-slate-900 flex items-center gap-1">
-                                  <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                                  <MapPin className={`w-3.5 h-3.5 shrink-0 ${hasBorrowed ? "text-amber-700" : "text-slate-500"}`} />
                                   {cart["所在位置"] || "未指定"}
                                 </span>
                                 <span className="text-xs text-slate-500">
@@ -765,6 +961,15 @@ export default function ClassroomView({
                                 >
                                   {status || "未知"}
                                 </Badge>
+                                {hasBorrowed && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onStartSingleBorrow(cid)}
+                                    className="px-2 py-0.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold"
+                                  >
+                                    外借 {borrowedInCart.length} 台
+                                  </button>
+                                )}
                               </div>
                               <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
                                 <span className="font-mono font-semibold text-slate-800">
@@ -787,12 +992,26 @@ export default function ClassroomView({
                                 className="h-8 px-2.5 text-xs rounded-lg bg-white/70 border-white/80 hover:bg-white"
                                 onClick={() => {
                                   setCopied(false);
+                                  setQrMode("sign");
                                   setQrCartId(cid);
                                 }}
                                 title="產生該車 QR Code"
                               >
                                 <QrCode className="w-3.5 h-3.5 mr-1 text-slate-600" />
                                 QR
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                className={`h-8 px-2.5 text-xs rounded-lg ${
+                                  hasBorrowed
+                                    ? "bg-amber-500 hover:bg-amber-600 text-white font-semibold"
+                                    : "bg-white/80 hover:bg-white text-slate-700 border border-slate-200"
+                                }`}
+                                onClick={() => onStartSingleBorrow(cid)}
+                              >
+                                <Tablet className="w-3.5 h-3.5 mr-1" />
+                                {hasBorrowed ? "單歸" : "單借"}
                               </Button>
                               <Button
                                 type="button"
@@ -816,53 +1035,112 @@ export default function ClassroomView({
         </CardContent>
       </Card>
 
-      {/* ── 3. 駐點簽領歷史紀錄表 ──────────────────────────────────── */}
+      {/* ── 3. 簽領 / 單機借還歷史紀錄表 ──────────────────────────── */}
       <Card>
-        <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-white/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <History className="w-4 h-4 text-teal-600" />
-            <CardTitle className="text-sm sm:text-base font-bold text-slate-800">
-              駐點簽領紀錄（共 {filteredLogs.length} 筆）
-            </CardTitle>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
-              {[
-                { val: "all", label: "全部" },
-                { val: "領取駐點", label: "領取" },
-                { val: "臨時借用", label: "臨時" },
-                { val: "學期歸還", label: "歸還" },
-                { val: "異動交接", label: "交接" },
-              ].map((opt) => (
+        <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-white/60 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <History className="w-4 h-4 text-teal-600" />
+              <div className="inline-flex rounded-xl ios-glass-subtle p-0.5 text-xs">
                 <button
-                  key={opt.val}
                   type="button"
-                  onClick={() => setActionFilter(opt.val)}
-                  className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                    actionFilter === opt.val
+                  onClick={() => setLogTab("cart")}
+                  className={`px-3 py-1 rounded-lg font-bold transition-all ${
+                    logTab === "cart"
                       ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-500 hover:text-slate-800"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  {opt.label}
+                  平板車簽領紀錄 ({filteredLogs.length})
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setLogTab("single")}
+                  className={`px-3 py-1 rounded-lg font-bold transition-all ${
+                    logTab === "single"
+                      ? "bg-amber-500 text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  單機借還紀錄 ({filteredSingleLogs.length})
+                </button>
+              </div>
             </div>
 
-            <div className="relative w-48 sm:w-56">
-              <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-slate-400" />
-              <Input
-                placeholder="搜尋紀錄、導師、信箱..."
-                className="pl-8 h-8 text-xs bg-slate-50"
-                value={logSearch}
-                onChange={(e) => setLogSearch(e.target.value)}
-              />
-            </div>
+            {logTab === "cart" ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                  {[
+                    { val: "all", label: "全部" },
+                    { val: "領取駐點", label: "領取" },
+                    { val: "臨時借用", label: "臨時" },
+                    { val: "學期歸還", label: "歸還" },
+                    { val: "異動交接", label: "交接" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      onClick={() => setActionFilter(opt.val)}
+                      className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                        actionFilter === opt.val
+                          ? "bg-white text-slate-900 shadow-sm"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-48 sm:w-56">
+                  <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                  <Input
+                    placeholder="搜尋紀錄、導師、信箱..."
+                    className="pl-8 h-8 text-xs bg-slate-50"
+                    value={logSearch}
+                    onChange={(e) => setLogSearch(e.target.value)}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                  {[
+                    { val: "all", label: "全部" },
+                    { val: "單機借出", label: "借出" },
+                    { val: "單機歸還", label: "歸還" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      onClick={() => setSingleActionFilter(opt.val)}
+                      className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                        singleActionFilter === opt.val
+                          ? "bg-white text-slate-900 shadow-sm"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-48 sm:w-56">
+                  <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                  <Input
+                    placeholder="搜尋車號、位置、借用人..."
+                    className="pl-8 h-8 text-xs bg-slate-50"
+                    value={singleLogSearch}
+                    onChange={(e) => setSingleLogSearch(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </CardHeader>
 
         <CardContent className="p-0">
+          {logTab === "cart" ? (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader className="bg-slate-50">
@@ -982,6 +1260,101 @@ export default function ClassroomView({
               </TableBody>
             </Table>
           </div>
+          ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-slate-50">
+                <TableRow className="text-xs">
+                  <TableHead className="whitespace-nowrap">借還時間</TableHead>
+                  <TableHead className="whitespace-nowrap">動作</TableHead>
+                  <TableHead className="whitespace-nowrap">平板車 / 位置</TableHead>
+                  <TableHead className="whitespace-nowrap">借用人 / 驗證信箱</TableHead>
+                  <TableHead className="whitespace-nowrap">班級用途</TableHead>
+                  <TableHead className="whitespace-nowrap">預計歸還</TableHead>
+                  <TableHead className="whitespace-nowrap">備註</TableHead>
+                  <TableHead className="whitespace-nowrap">簽名</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredSingleLogs.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={8}
+                      className="text-center py-12 text-xs text-slate-400"
+                    >
+                      目前尚無單機借還紀錄
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredSingleLogs.map((log, i) => {
+                    const isBorrow = log["動作類型"] === "單機借出";
+                    const liveRow = tabletById[String(log["設備ID"] || "").trim()];
+                    const liveStillBorrowed =
+                      isBorrow && liveRow && isBorrowedStatus(liveRow["設備狀態"]);
+                    return (
+                      <TableRow
+                        key={log._rowId || `${log["紀錄ID"]}_${i}`}
+                        className={`text-xs ${
+                          liveStillBorrowed
+                            ? "bg-amber-50/90 hover:bg-amber-100/75 font-medium"
+                            : "hover:bg-slate-50/80"
+                        }`}
+                      >
+                        <TableCell className="font-mono text-xs text-slate-600 whitespace-nowrap">
+                          {log["借還時間"]}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <Badge
+                            className={`text-xs ${
+                              isBorrow
+                                ? "bg-amber-500 text-white border-0"
+                                : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            }`}
+                          >
+                            {log["動作類型"]}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-mono font-semibold text-slate-800 whitespace-nowrap">
+                          {log["所屬平板車ID"] || "—"} ·{" "}
+                          {log["位置編號"] ? `#${log["位置編號"]}` : log["設備ID"]}
+                        </TableCell>
+                        <TableCell className="min-w-[170px]">
+                          <div className="font-medium text-slate-800">
+                            {log["借用人"]}
+                          </div>
+                          <div className="font-mono text-xs text-teal-700">
+                            {log["驗證信箱"]}
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-medium text-slate-800 whitespace-nowrap">
+                          {log["班級用途"]}
+                        </TableCell>
+                        <TableCell className="text-xs text-slate-600 whitespace-nowrap">
+                          {log["預計歸還"] || "—"}
+                        </TableCell>
+                        <TableCell className="text-xs text-slate-600 max-w-[200px] truncate">
+                          {log["備註"] || "—"}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {log["簽名檔連結"] ? (
+                            <Button variant="outline" size="sm" asChild className="h-7 px-2 text-xs">
+                              <a href={log["簽名檔連結"]} target="_blank" rel="noreferrer">
+                                <ExternalLink className="w-3 h-3 mr-1" />
+                                簽名圖
+                              </a>
+                            </Button>
+                          ) : (
+                            <span className="text-slate-300">—</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+          )}
         </CardContent>
       </Card>
 
@@ -993,17 +1366,48 @@ export default function ClassroomView({
               平板車 {qrCartId} 簽領 QR Code
             </DialogTitle>
             <DialogDescription className="text-xs">
-              列印張貼於平板車或鑰匙牌，導師掃描即可使用校內 Google 帳號簽領與歸還。
+              可切換產生「整車簽領」或「單機借還」專用 QR Code 下載列印。
             </DialogDescription>
           </DialogHeader>
           {qrCartId && (
             <div className="flex flex-col items-center space-y-4 py-2">
+              <div className="inline-flex w-full rounded-xl ios-glass-subtle p-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCopied(false);
+                    setQrMode("sign");
+                  }}
+                  className={`flex-1 py-1.5 rounded-lg font-bold transition-all ${
+                    qrMode === "sign"
+                      ? "bg-teal-600 text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  整車駐點簽領
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCopied(false);
+                    setQrMode("single");
+                  }}
+                  className={`flex-1 py-1.5 rounded-lg font-bold transition-all ${
+                    qrMode === "single"
+                      ? "bg-amber-500 text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  單台平板借還
+                </button>
+              </div>
+
               <div
                 ref={qrWrapRef}
                 className="p-4 bg-white border border-slate-200 rounded-xl shadow-sm"
               >
                 <QRCodeCanvas
-                  value={buildSignUrl(qrCartId)}
+                  value={buildSignUrl(qrCartId, qrMode)}
                   size={200}
                   level="M"
                   includeMargin={false}
@@ -1011,7 +1415,7 @@ export default function ClassroomView({
               </div>
 
               <div className="w-full text-xs font-mono text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-2 break-all">
-                {buildSignUrl(qrCartId)}
+                {buildSignUrl(qrCartId, qrMode)}
               </div>
 
               <div className="flex w-full gap-2">
