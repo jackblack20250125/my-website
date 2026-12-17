@@ -17,7 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { Search, LayoutGrid, ArrowUpDown, ArrowUp, ArrowDown, X, ChevronDown } from "lucide-react";
 import type { ColDef, SheetRow } from "@/types";
-import { formatKeyId } from "@/lib/utils";
+import { formatKeyId, isBorrowedStatus, isIssueStatus } from "@/lib/utils";
 
 interface DataTableProps {
   title: string;
@@ -27,6 +27,8 @@ interface DataTableProps {
   error: string | null;
   statusKey: string;
   headerAction?: ReactNode;
+  rowActionsLabel?: string;
+  renderRowActions?: (row: SheetRow) => ReactNode;
 }
 
 export default function DataTable({
@@ -37,6 +39,8 @@ export default function DataTable({
   error,
   statusKey,
   headerAction,
+  rowActionsLabel = "操作",
+  renderRowActions,
 }: DataTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [filters, setFilters] = useState<Record<string, string[]>>({});
@@ -245,6 +249,11 @@ export default function DataTable({
         <Table className="min-w-max border-collapse">
           <TableHeader className="bg-slate-50 sticky top-0 z-20 shadow-[0_1px_0_0_#e2e8f0]">
             <TableRow className="hover:bg-slate-50 border-b border-slate-200">
+              {renderRowActions && (
+                <TableHead className="font-medium text-slate-700 whitespace-nowrap align-top pt-2.5 pb-2 text-xs">
+                  {rowActionsLabel}
+                </TableHead>
+              )}
               {allColumns.map(
                 (c) =>
                   visibleColumns[c.key] && (
@@ -384,6 +393,11 @@ export default function DataTable({
             {loading && data.length === 0 ? (
               Array.from({ length: 8 }).map((_, i) => (
                 <TableRow key={i}>
+                  {renderRowActions && (
+                    <TableCell className="py-3">
+                      <Skeleton className="h-6 w-24" />
+                    </TableCell>
+                  )}
                   {allColumns.map(
                     (c, j) =>
                       visibleColumns[c.key] && (
@@ -397,7 +411,10 @@ export default function DataTable({
             ) : processed.length === 0 && !loading && !error ? (
               <TableRow>
                 <TableCell
-                  colSpan={allColumns.filter((c) => visibleColumns[c.key]).length}
+                  colSpan={
+                    allColumns.filter((c) => visibleColumns[c.key]).length +
+                    (renderRowActions ? 1 : 0)
+                  }
                   className="text-center py-20 text-slate-400 text-sm"
                 >
                   未找到符合篩選條件的資料。
@@ -410,16 +427,9 @@ export default function DataTable({
                 const hasSpecialNote =
                   String(row["特殊記事"] ?? row["記事"] ?? "").trim() !== "";
                 const isRowBorrowed =
-                  hasSingleLoan ||
-                  rowStatusVal.includes("外借") ||
-                  rowStatusVal.includes("借出");
+                  hasSingleLoan || isBorrowedStatus(rowStatusVal);
                 const isRowIssue =
-                  hasSpecialNote ||
-                  rowStatusVal.includes("維修") ||
-                  rowStatusVal.includes("報廢") ||
-                  rowStatusVal.includes("故障") ||
-                  rowStatusVal.includes("損壞") ||
-                  rowStatusVal.includes("缺機");
+                  hasSpecialNote || isIssueStatus(rowStatusVal);
 
                 return (
                 <TableRow
@@ -432,6 +442,11 @@ export default function DataTable({
                       : "hover:bg-blue-50/40 border-slate-100 text-slate-700"
                   }`}
                 >
+                  {renderRowActions && (
+                    <TableCell className="whitespace-nowrap py-2">
+                      {renderRowActions(row)}
+                    </TableCell>
+                  )}
                   {allColumns.map((c) => {
                     if (!visibleColumns[c.key]) return null;
                     const val = String(

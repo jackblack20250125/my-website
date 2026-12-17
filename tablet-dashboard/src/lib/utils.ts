@@ -7,6 +7,43 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
+ * 判斷設備狀態是否為單機外借中
+ */
+export function isBorrowedStatus(status: unknown): boolean {
+  const s = String(status ?? "");
+  return s.includes("外借") || s.includes("借出");
+}
+
+/**
+ * 判斷設備狀態是否為異常 / 損壞 / 維修中
+ */
+export function isIssueStatus(status: unknown): boolean {
+  const s = String(status ?? "");
+  return (
+    s.includes("維修") ||
+    s.includes("報廢") ||
+    s.includes("故障") ||
+    s.includes("損壞") ||
+    s.includes("缺機")
+  );
+}
+
+/**
+ * 檢查 Google ID Token JWT 是否仍在有效時間內（預留 60 秒緩衝）
+ */
+export function isGoogleTokenAlive(idToken: string): boolean {
+  try {
+    const part = idToken.split(".")[1];
+    if (!part) return false;
+    const base64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const json = JSON.parse(atob(base64)) as { exp?: number };
+    return typeof json.exp === "number" && json.exp > Date.now() / 1000 + 60;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * 保留鑰匙編號前導零（試算表數字欄位常將 007、051 轉成 7、51，統一補齊至 3 碼）
  */
 export function formatKeyId(val: unknown): string {

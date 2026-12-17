@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import SignaturePad from "signature_pad";
-import { API_URL, GOOGLE_CLIENT_ID, ALLOWED_DOMAIN } from "@/config";
-import type { SheetRow } from "@/types";
-import { formatTabletSummary } from "@/lib/utils";
+import { API_URL, ALLOWED_DOMAIN } from "@/config";
+import type { SheetRow, VerifiedUser } from "@/types";
+import { formatTabletSummary, isBorrowedStatus, isIssueStatus } from "@/lib/utils";
+import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 import TabletMetaBadges from "@/components/TabletMetaBadges";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -35,14 +36,7 @@ import {
   Search,
 } from "lucide-react";
 
-interface VerifiedUser {
-  idToken: string;
-  email: string;
-  name: string;
-  classroom: string;
-  registered: boolean;
-  recalledFromLogs?: boolean;
-}
+const UNASSIGNED_CART = "__UNASSIGNED__";
 
 interface SingleBorrowReceipt {
   recordId: string;
@@ -63,14 +57,11 @@ interface SingleBorrowViewProps {
   tabletData: SheetRow[];
   loading: boolean;
   isStandalone: boolean;
+  initialUser?: VerifiedUser | null;
+  onUserVerified?: (user: VerifiedUser) => void;
+  onUserReset?: () => void;
   onBack?: () => void;
-  onSwitchToCart?: (cartId: string) => void;
   onSigned: () => Promise<void> | void;
-}
-
-function isTabletBorrowed(row: SheetRow): boolean {
-  const s = String(row["設備狀態"] || "");
-  return s.includes("外借") || s.includes("借出");
 }
 
 export default function SingleBorrowView({
@@ -80,8 +71,10 @@ export default function SingleBorrowView({
   tabletData,
   loading,
   isStandalone,
+  initialUser = null,
+  onUserVerified,
+  onUserReset,
   onBack,
-  onSwitchToCart,
   onSigned,
 }: SingleBorrowViewProps) {
   const initialTabletRow = useMemo(() => {
@@ -93,23 +86,34 @@ export default function SingleBorrowView({
     );
   }, [tabletData, initialTabletId]);
 
-  const [selectedCartId, setSelectedCartId] = useState(initialCartId);
-  const [actionType, setActionType] = useState<"單機借出" | "單機歸還">("單機借出");
+  const [selectedCartId, setSelectedCartId] = useState(() => {
+    if (initialTabletId) {
+      const found = tabletData.find(
+        (t) => String(t["設備ID"] || "").trim() === initialTabletId.trim()
+      );
+      if (found) return String(found["平板車ID"] || "").trim() || UNASSIGNED_CART;
+    }
+    return initialCartId;
+  });
+  const [actionType, setActionType] = useState<"單機借出" | "單機歸還">(() => {
+    if (initialTabletId) {
+      const found = tabletData.find(
+        (t) => String(t["設備ID"] || "").trim() === initialTabletId.trim()
+      );
+      if (found && isBorrowedStatus(found["設備狀態"])) return "單機歸還";
+    }
+    return "單機借出";
+  });
   const [selectedIds, setSelectedIds] = useState<string[]>(
-    initialTabletId ? [initialTabletId] : []
+    initialTabletId ? [initialTabletId.trim()] : []
   );
   const [tabletSearch, setTabletSearch] = useState("");
 
-  // Google 登入與驗證
-  const gsiBtnRef = useRef<HTMLDivElement | null>(null);
-  const [gsiReady, setGsiReady] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [verifiedUser, setVerifiedUser] = useState<VerifiedUser | null>(null);
-
   // 表單欄位
   const [classroom, setClassroom] = useState("教師備課");
-  const [borrowerName, setBorrowerName] = useState("");
+  const [borrowerName, setBorrowerName] = useState(
+    initialUser ? initialUser.name : ""
+  );
   const [dueDate, setDueDate] = useState("");
   const [note, setNote] = useState("");
 
@@ -123,12 +127,35 @@ export default function SingleBorrowView({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<SingleBorrowReceipt | null>(null);
 
-  // 依網址帶入的 tablet / cart 參數自動選定車號與動作
+  const {
+    gsiBtnRef,
+    gsiReady,
+    verifying,
+    authError,
+    verifiedUser,
+    resetAuth,
+  } = useGoogleAuth({
+    active: !receipt,
+    initialUser,
+    onVerified: (u) => {
+      onUserVerified?.(u);
+      setBorrowerName(u.name || "");
+    },
+    onReset: onUserReset,
+  });
+
+  // 依帶入的 tablet / cart 參數自動選定車號與動作（涵蓋非同步載入完成後的同步）
   useEffect(() => {
     if (initialTabletRow) {
-      const cid = String(initialTabletRow["平板車ID"] || "").trim();
-      if (cid) setSelectedCartId(cid);
-      setActionType(isTabletBorrowed(initialTabletRow) ? "單機歸還" : "單機借出");
+      const cid = String(initialTabletRow["平板車ID"] || "").trim() || UNASSIGNED_CART;
+      setSelectedCartId(cid);
+      setActionType(
+        isBorrowedStatus(initialTabletRow["設備狀態"]) ? "單機歸還" : "單機借出"
+      );
+      const tid = String(initialTabletRow["設備ID"] || "").trim();
+      if (tid) {
+        setSelectedIds((prev) => (prev.includes(tid) ? prev : [tid]));
+      }
       return;
     }
     if (initialCartId) {
@@ -140,9 +167,11 @@ export default function SingleBorrowView({
 
   const currentCart = useMemo(
     () =>
-      cartData.find(
-        (c) => String(c["平板車ID編號"] || "").trim() === selectedCartId.trim()
-      ) || null,
+      selectedCartId === UNASSIGNED_CART
+        ? null
+        : cartData.find(
+            (c) => String(c["平板車ID編號"] || "").trim() === selectedCartId.trim()
+          ) || null,
     [cartData, selectedCartId]
   );
 
@@ -151,26 +180,44 @@ export default function SingleBorrowView({
     [currentCart]
   );
 
-  // 各平板車目前外借中台數（顯示於選單）
-  const borrowedCountByCart = useMemo(() => {
+  // 各平板車目前外借中台數 & 未歸屬車台數
+  const { borrowedCountByCart, unassignedCount, borrowedUnassignedCount } = useMemo(() => {
     const map: Record<string, number> = {};
+    let noCartTotal = 0;
+    let noCartBorrowed = 0;
     tabletData.forEach((t) => {
-      if (!isTabletBorrowed(t)) return;
       const cid = String(t["平板車ID"] || "").trim();
-      if (cid) map[cid] = (map[cid] || 0) + 1;
+      const borrowed = isBorrowedStatus(t["設備狀態"]);
+      if (!cid) {
+        noCartTotal++;
+        if (borrowed) noCartBorrowed++;
+        return;
+      }
+      if (borrowed) {
+        map[cid] = (map[cid] || 0) + 1;
+      }
     });
-    return map;
+    return {
+      borrowedCountByCart: map,
+      unassignedCount: noCartTotal,
+      borrowedUnassignedCount: noCartBorrowed,
+    };
   }, [tabletData]);
 
   // 目前選定車內的平板，依「外借狀態（歸還時優先）」與「平板位置編號」排序
   const cartTablets = useMemo(() => {
     if (!selectedCartId) return [];
     return tabletData
-      .filter((t) => String(t["平板車ID"] || "").trim() === selectedCartId.trim())
+      .filter((t) => {
+        const cid = String(t["平板車ID"] || "").trim();
+        return selectedCartId === UNASSIGNED_CART
+          ? cid === ""
+          : cid === selectedCartId.trim();
+      })
       .sort((a, b) => {
         if (actionType === "單機歸還") {
-          const ab = isTabletBorrowed(a) ? 0 : 1;
-          const bb = isTabletBorrowed(b) ? 0 : 1;
+          const ab = isBorrowedStatus(a["設備狀態"]) ? 0 : 1;
+          const bb = isBorrowedStatus(b["設備狀態"]) ? 0 : 1;
           if (ab !== bb) return ab - bb;
         }
         const slotA = String(a["平板位置編號"] || "").trim();
@@ -190,7 +237,7 @@ export default function SingleBorrowView({
   }, [tabletData, selectedCartId, actionType]);
 
   const borrowedInCurrentCart = useMemo(
-    () => cartTablets.filter(isTabletBorrowed).length,
+    () => cartTablets.filter((t) => isBorrowedStatus(t["設備狀態"])).length,
     [cartTablets]
   );
 
@@ -210,88 +257,21 @@ export default function SingleBorrowView({
     );
   }, [cartTablets, tabletSearch]);
 
-  // 切換動作時濾掉不可選的設備（避免借出模式殘留已外借設備，反之亦然）
+  // 切換動作時濾掉不可選的設備（避免借出模式殘留已外借或損壞設備，反之亦然）
   useEffect(() => {
+    if (cartTablets.length === 0) return;
     setSelectedIds((prev) =>
       prev.filter((id) => {
         const row = cartTablets.find(
           (t) => String(t["設備ID"] || "").trim() === id
         );
         if (!row) return false;
-        return actionType === "單機借出"
-          ? !isTabletBorrowed(row)
-          : isTabletBorrowed(row);
+        const borrowed = isBorrowedStatus(row["設備狀態"]);
+        const issue = isIssueStatus(row["設備狀態"]);
+        return actionType === "單機借出" ? !borrowed && !issue : borrowed;
       })
     );
   }, [actionType, cartTablets]);
-
-  // 載入並渲染 Google Sign-In 按鈕
-  useEffect(() => {
-    if (verifiedUser || receipt) return;
-
-    let timer: number | undefined;
-    const initGsi = () => {
-      const gsi = window.google?.accounts?.id;
-      if (!gsi || !gsiBtnRef.current) {
-        timer = window.setTimeout(initGsi, 250);
-        return;
-      }
-
-      setGsiReady(true);
-      gsi.initialize({
-        client_id: GOOGLE_CLIENT_ID,
-        hosted_domain: ALLOWED_DOMAIN,
-        callback: async (response) => {
-          if (!response.credential) return;
-          setVerifying(true);
-          setAuthError(null);
-          try {
-            const res = await fetch(API_URL, {
-              method: "POST",
-              headers: { "Content-Type": "text/plain;charset=utf-8" },
-              body: JSON.stringify({
-                action: "verifyUser",
-                idToken: response.credential,
-              }),
-            });
-            const json = await res.json();
-            if (json.status !== "success") {
-              throw new Error(json.message || "Google 帳號驗證失敗");
-            }
-            const u = json.user;
-            setVerifiedUser({
-              idToken: response.credential,
-              email: u.email,
-              name: u.name || u.googleName || "",
-              classroom: u.classroom || "",
-              registered: Boolean(u.registered),
-              recalledFromLogs: Boolean(u.recalledFromLogs),
-            });
-            setBorrowerName(u.name || u.googleName || "");
-          } catch (err: unknown) {
-            setAuthError(err instanceof Error ? err.message : "驗證時發生錯誤");
-          } finally {
-            setVerifying(false);
-          }
-        },
-      });
-
-      gsiBtnRef.current.innerHTML = "";
-      gsi.renderButton(gsiBtnRef.current, {
-        theme: "filled_blue",
-        size: "large",
-        text: "signin_with",
-        shape: "pill",
-        width: 280,
-        locale: "zh-TW",
-      });
-    };
-
-    initGsi();
-    return () => {
-      if (timer) window.clearTimeout(timer);
-    };
-  }, [verifiedUser, receipt]);
 
   // 初始化手寫簽名板
   useEffect(() => {
@@ -364,11 +344,19 @@ export default function SingleBorrowView({
 
     try {
       const sigBase64 = sigPadRef.current.toDataURL("image/png");
+      const cartDisplayLabel =
+        selectedCartId === UNASSIGNED_CART
+          ? "未歸屬平板車 / 備用機"
+          : selectedCartId;
       const items = selectedIds.map((id) => {
         const row = cartTablets.find((t) => String(t["設備ID"] || "").trim() === id);
         return {
           tabletId: id,
-          cartId: selectedCartId,
+          cartId: row
+            ? String(row["平板車ID"] || "").trim()
+            : selectedCartId === UNASSIGNED_CART
+            ? ""
+            : selectedCartId,
           slot: row ? String(row["平板位置編號"] || "").trim() : "",
         };
       });
@@ -403,7 +391,7 @@ export default function SingleBorrowView({
         verifiedEmail: json.verifiedEmail,
         sigUrl: json.sigUrl || "",
         actionType,
-        cartId: selectedCartId,
+        cartId: cartDisplayLabel,
         labels,
         classroom: classroom.trim(),
         borrowerName: borrowerName.trim(),
@@ -504,7 +492,7 @@ export default function SingleBorrowView({
                   className="text-sm h-10 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-600 text-white ml-auto"
                   onClick={onBack}
                 >
-                  {isStandalone ? "進入管理後台" : "返回教室駐點"}
+                  {isStandalone ? "進入管理後台" : "返回平板資料"}
                 </Button>
               )}
             </div>
@@ -542,23 +530,6 @@ export default function SingleBorrowView({
           <ShieldCheck className="w-3.5 h-3.5 mr-1" /> 單機追蹤模式
         </Badge>
       </div>
-
-      {onSwitchToCart && (
-        <div className="rounded-xl ios-glass-subtle px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border border-teal-300/60 bg-teal-50/45">
-          <span className="text-xs sm:text-sm font-medium text-teal-950">
-            要整台平板車＋鑰匙點交？
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 text-xs sm:text-sm rounded-lg bg-teal-600 hover:bg-teal-700 text-white border-0 font-semibold"
-            onClick={() => onSwitchToCart(selectedCartId)}
-          >
-            切換至整車簽領 →
-          </Button>
-        </div>
-      )}
 
       {/* 1. 選擇動作與勾選平板 */}
       <Card>
@@ -611,6 +582,12 @@ export default function SingleBorrowView({
                 <SelectValue placeholder={loading ? "載入平板車資料中..." : "請選擇平板車"} />
               </SelectTrigger>
               <SelectContent>
+                {unassignedCount > 0 && (
+                  <SelectItem value={UNASSIGNED_CART} className="text-sm sm:text-base py-2">
+                    未歸屬平板車 / 備用機（{unassignedCount} 台）
+                    {borrowedUnassignedCount > 0 ? ` — 外借 ${borrowedUnassignedCount} 台` : ""}
+                  </SelectItem>
+                )}
                 {cartData.map((c) => {
                   const id = String(c["平板車ID編號"] || "");
                   const borrowed = borrowedCountByCart[id] || 0;
@@ -686,8 +663,12 @@ export default function SingleBorrowView({
                 ) : (
                   filteredCartTablets.map((t) => {
                     const id = String(t["設備ID"] || "").trim();
-                    const borrowed = isTabletBorrowed(t);
-                    const selectable = actionType === "單機借出" ? !borrowed : borrowed;
+                    const borrowed = isBorrowedStatus(t["設備狀態"]);
+                    const damagedOrMissing = isIssueStatus(t["設備狀態"]);
+                    const selectable =
+                      actionType === "單機借出"
+                        ? !borrowed && !damagedOrMissing
+                        : borrowed;
                     const checked = selectedIds.includes(id);
 
                     return (
@@ -697,7 +678,9 @@ export default function SingleBorrowView({
                         disabled={!selectable}
                         onClick={() => toggleSelect(id)}
                         className={`w-full px-3 py-2.5 flex items-start justify-between gap-2 text-left transition-colors ${
-                          borrowed
+                          damagedOrMissing
+                            ? "bg-rose-100/80 text-rose-950"
+                            : borrowed
                             ? "bg-amber-100/80 text-amber-950"
                             : checked
                             ? "bg-teal-50/90 text-slate-900"
@@ -730,7 +713,9 @@ export default function SingleBorrowView({
 
                         <Badge
                           className={`shrink-0 text-xs mt-0.5 ${
-                            borrowed
+                            damagedOrMissing
+                              ? "bg-rose-600 text-white border-0"
+                              : borrowed
                               ? "bg-amber-600 text-white border-0"
                               : "bg-emerald-500/15 text-emerald-800 border border-emerald-300/60"
                           }`}
@@ -772,10 +757,7 @@ export default function SingleBorrowView({
                 variant="outline"
                 size="sm"
                 className="h-9 px-3 text-sm bg-white/80 rounded-xl shrink-0"
-                onClick={() => {
-                  setVerifiedUser(null);
-                  setAuthError(null);
-                }}
+                onClick={resetAuth}
               >
                 <LogOut className="w-4 h-4 mr-1.5" /> 切換帳號
               </Button>
