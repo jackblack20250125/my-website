@@ -1,2 +1,30 @@
 config.json
 *.log
+# === 1. 資安與個資防護（阻擋密碼檔與測試匯出之個資報表上傳 GitHub） ===
+.env
+.env.*
+*.pem
+*.key
+*secret*
+*credentials*
+
+# 阻擋在專案資料夾內測試下載的切結書 PDF 與稽核清冊 Excel/CSV
+*.pdf
+*.csv
+*.xlsx
+*.xls
+
+# === 2. 前端與 Python 開發套件暫存（避免數百 MB 套件庫推上 GitHub） ===
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# === 3. 作業系統與編輯器自動產生的垃圾檔 ===
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

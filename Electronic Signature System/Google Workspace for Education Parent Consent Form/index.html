@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google Workspace for Education 家長同意書｜線上簽署</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Google Workspace for Education 家長同意書</h1>
+      <div class="subtitle">Parent / Guardian Consent Form ｜ 簽署日期：<span class="js-today-date"></span></div>
+
+      <div class="terms-box">
+        <strong>親愛的家長／法定代理人您好，為推動數位學習與課堂協作，請詳閱本校 Google 教育版帳號使用說明：</strong>
+        <ol>
+          <li><strong>核心服務（Core Services）：</strong>包含 Gmail、Google 雲端硬碟、Google Classroom、文件／試算表／簡報及 Google Meet 等工具。核心服務不含廣告，亦不會將學生個人資料用於廣告剖析。</li>
+          <li><strong>附加服務（Additional Services）：</strong>為配合課程查詢與教學活動需要，學校得開放部分附加服務（如 YouTube 教學影片觀看、Google 地圖、Blogger 等）作為課堂教學輔助。</li>
+          <li><strong>帳號安全與管理規範：</strong>本帳號僅供學生學習與教育目的使用；學生畢業或轉學離校後，帳號將依本校帳號管理辦法停用或刪除。</li>
+        </ol>
+      </div>
+
+      <form id="parent-consent-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="className">學生班級<span class="req">*</span></label>
+            <input type="text" id="className" name="className" placeholder="例：701 或 三年甲班" required />
+          </div>
+
+          <div class="form-group">
+            <label for="seatNo">座號<span class="req">*</span></label>
+            <input type="text" id="seatNo" name="seatNo" placeholder="例：05" required />
+          </div>
+
+          <div class="form-group">
+            <label for="studentName">學生姓名<span class="req">*</span></label>
+            <input type="text" id="studentName" name="studentName" placeholder="請輸入學生姓名" required />
+          </div>
+
+          <div class="form-group">
+            <label for="studentId">學號或學校帳號（選填）</label>
+            <input type="text" id="studentId" name="studentId" placeholder="例：s113001" />
+          </div>
+
+          <div class="form-group">
+            <label for="parentName">家長／法定代理人姓名<span class="req">*</span></label>
+            <input type="text" id="parentName" name="parentName" placeholder="請輸入簽署家長姓名" required />
+          </div>
+
+          <div class="form-group">
+            <label for="relationship">與學生關係<span class="req">*</span></label>
+            <select id="relationship" name="relationship" required>
+              <option value="父親">父親</option>
+              <option value="母親">母親</option>
+              <option value="法定監護人">法定監護人</option>
+              <option value="其他親屬">其他親屬</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="contactInfo">家長聯絡電話或 Email（選填）</label>
+            <input type="text" id="contactInfo" name="contactInfo" placeholder="方便帳號異常時聯繫確認" />
+          </div>
+
+          <div class="form-group">
+            <label for="consentChoice">授權同意選項<span class="req">*</span></label>
+            <select id="consentChoice" name="consentChoice" required>
+              <option value="同意啟用核心服務與教學附加服務">同意啟用核心服務與教學附加服務</option>
+              <option value="僅同意啟用 Google 核心教學服務">僅同意啟用 Google 核心教學服務</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="agreeCheck" required />
+          <span>本人已詳閱上述說明，確認授權貴校為貴子弟啟用並管理 Google Workspace for Education 教育版帳號。</span>
+        </label>
+
+        <div class="sig-wrapper">
+          <div class="sig-header">
+            <label>家長／法定代理人手寫簽名（請以手指、觸控筆或滑鼠簽署）<span class="req">*</span></label>
+            <button type="button" id="clear-sig-btn" class="btn btn-outline">清除重簽</button>
+          </div>
+          <div class="sig-canvas-box">
+            <canvas id="signature-pad"></canvas>
+          </div>
+        </div>
+
+        <button type="submit" id="submit-btn" class="btn btn-primary">確認送出家長同意書</button>
+        <div id="status-box" class="status-banner"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../assets/signature.js"></script>
+  <script>
+    setupSignatureForm({
+      formId: "parent-consent-form",
+      formType: "parent_consent",
+      buildPayload: (form) => ({
+        className: form.className.value.trim(),
+        seatNo: form.seatNo.value.trim(),
+        studentName: form.studentName.value.trim(),
+        studentId: form.studentId.value.trim(),
+        parentName: form.parentName.value.trim(),
+        relationship: form.relationship.value.trim(),
+        contactInfo: form.contactInfo.value.trim(),
+        consentChoice: form.consentChoice.value.trim()
+      })
+    });
+  </script>
+</body>
+</html>
