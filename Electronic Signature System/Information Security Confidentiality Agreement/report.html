@@ -1,17 +1,19 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>資安保密切結書｜簽署進度查詢與資安長審核報表</title>
   <link rel="stylesheet" href="../assets/style.css" />
 </head>
+
 <body>
   <div class="container">
     <div class="card">
       <!-- 頂部導覽列（列印審核報表時自動隱藏） -->
       <div class="top-nav-row no-print">
-        <a class="back-link" style="margin-bottom:0;" href="./index.html">← 返回資安保密切結書簽署頁</a>
+        <a class="back-link" style="margin-bottom:0;" href="../index.html">← 返回資安保密切結書簽署頁</a>
         <button type="button" id="refresh-btn" class="btn btn-outline">重新整理進度</button>
       </div>
 
@@ -53,7 +55,9 @@
               </tr>
             </thead>
             <tbody id="public-tbody">
-              <tr><td colspan="6" style="text-align:center;color:#64748b;">正在連線讀取最新簽署進度...</td></tr>
+              <tr>
+                <td colspan="6" style="text-align:center;color:#64748b;">正在連線讀取最新簽署進度...</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -343,4 +347,5 @@
     document.addEventListener("DOMContentLoaded", loadPublicProgress);
   </script>
 </body>
+
 </html>
