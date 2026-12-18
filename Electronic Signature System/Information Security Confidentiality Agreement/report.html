@@ -7,10 +7,137 @@
   <title>資安保密切結書｜簽署進度查詢與資安長審核報表</title>
   <link rel="stylesheet" href="../assets/style.css" />
   <style>
+    .container {
+      max-width: 1160px;
+    }
+
+    .audit-report-sheet {
+      width: 100%;
+      box-sizing: border-box;
+      overflow-x: auto;
+      padding: 20px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #ffffff;
+    }
+
+    .audit-report-sheet .data-table {
+      width: 100%;
+      min-width: 960px;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    .audit-report-sheet .data-table th,
+    .audit-report-sheet .data-table td {
+      padding: 8px 6px;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      vertical-align: middle;
+    }
+
+    .audit-report-sheet .data-table th:nth-child(1),
+    .audit-report-sheet .data-table td:nth-child(1) {
+      width: 46px;
+      text-align: center;
+    }
+
+    .audit-report-sheet .data-table th:nth-child(2),
+    .audit-report-sheet .data-table td:nth-child(2) {
+      width: 126px;
+      white-space: nowrap;
+    }
+
+    .audit-report-sheet .data-table th:nth-child(3),
+    .audit-report-sheet .data-table td:nth-child(3) {
+      width: 132px;
+      white-space: nowrap;
+    }
+
+    .audit-report-sheet .data-table th:nth-child(4),
+    .audit-report-sheet .data-table td:nth-child(4) {
+      width: 108px;
+    }
+
+    .audit-report-sheet .data-table th:nth-child(5),
+    .audit-report-sheet .data-table td:nth-child(5) {
+      width: 84px;
+    }
+
+    .audit-report-sheet .data-table th:nth-child(6),
+    .audit-report-sheet .data-table td:nth-child(6) {
+      width: 110px;
+    }
+
+    .audit-report-sheet .data-table th:nth-child(7),
+    .audit-report-sheet .data-table td:nth-child(7) {
+      width: 126px;
+    }
+
+    .audit-report-sheet .data-table th:nth-child(8),
+    .audit-report-sheet .data-table td:nth-child(8) {
+      width: 92px;
+      white-space: nowrap;
+    }
+
+    .audit-report-sheet .data-table th:nth-child(9),
+    .audit-report-sheet .data-table td:nth-child(9) {
+      width: 84px;
+      white-space: nowrap;
+    }
+
+    .audit-report-sheet .data-table th:nth-child(10),
+    .audit-report-sheet .data-table td:nth-child(10) {
+      width: 72px;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .ciso-signoff-table {
+      width: 100%;
+      min-width: 960px;
+      table-layout: fixed;
+      border-collapse: collapse;
+      margin-top: 16px;
+    }
+
+    .ciso-signoff-table th,
+    .ciso-signoff-table td {
+      border: 1px solid #cbd5e1;
+      padding: 8px 10px;
+      box-sizing: border-box;
+    }
+
     .ciso-signoff-table tbody td {
       height: 76px;
       vertical-align: bottom;
       text-align: center;
+    }
+
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 10mm;
+      }
+
+      .container {
+        max-width: none;
+        padding: 0;
+      }
+
+      .audit-report-sheet {
+        border: none;
+        padding: 0;
+        overflow: visible;
+      }
+
+      .audit-report-sheet .data-table,
+      .ciso-signoff-table {
+        min-width: 0;
+        width: 100%;
+        font-size: 9pt;
+      }
     }
   </style>
 </head>
