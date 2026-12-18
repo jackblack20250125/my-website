@@ -13,14 +13,14 @@
     <div class="card">
       <!-- 頂部導覽列（列印審核報表時自動隱藏） -->
       <div class="top-nav-row no-print">
-        <a class="back-link" style="margin-bottom:0;" href="../index.html">← 返回資安保密切結書簽署頁</a>
+        <a class="back-link" style="margin-bottom:0;" href="../index.html">← 返回電子簽名系統首頁</a>
         <button type="button" id="refresh-btn" class="btn btn-outline">重新整理進度</button>
       </div>
 
       <!-- 第一區：公開去識別化進度看板（列印審核報表時自動隱藏） -->
       <div class="no-print">
         <span class="header-badge"><span class="js-school-name">本校</span> 資安切結簽署進度看板</span>
-        <h1>各處室／班級／委外廠商 簽署進度查詢</h1>
+        <h1>資安保密切結書 簽署進度查詢</h1>
         <div class="subtitle">為保護個人資料，公開查詢畫面僅顯示去識別化遮罩姓名與流水號末五碼。</div>
 
         <div id="stats-container" class="stats-grid">
@@ -32,14 +32,12 @@
 
         <div class="filter-bar">
           <select id="public-cat-filter">
-            <option value="">全部所屬類別</option>
-            <option value="行政處室">行政處室</option>
-            <option value="各班級導師">各班級導師</option>
-            <option value="科任／專任教師">科任／專任教師</option>
-            <option value="兼任／協同人員">兼任／協同人員</option>
+            <option value="">全部身分別</option>
+            <option value="校內及教學人員">校內及教學人員</option>
             <option value="委外廠商">委外廠商</option>
+            <option value="其他（校內版本）">其他（校內版本）</option>
           </select>
-          <input type="text" id="public-keyword" placeholder="搜尋處室、班級（如 701）、廠商名稱或流水號末五碼..." />
+          <input type="text" id="public-keyword" placeholder="搜尋廠商名稱、遮罩姓名或流水號末五碼..." />
         </div>
 
         <div class="table-wrap">
@@ -47,10 +45,10 @@
             <thead>
               <tr>
                 <th>簽署日期</th>
-                <th>所屬類別</th>
-                <th>處室／班級／廠商名稱</th>
-                <th>姓名（個資遮罩）</th>
                 <th>身分別</th>
+                <th>姓名（個資遮罩）</th>
+                <th>廠商名稱</th>
+                <th>合約／專案名稱</th>
                 <th>流水號末五碼</th>
               </tr>
             </thead>
@@ -67,7 +65,7 @@
       <div class="admin-box">
         <div class="no-print">
           <h2>🔐 資訊組專用：稽核清冊下載 ＆ 呈送資安長審核報表</h2>
-          <p class="subtitle">請輸入後端設定的管理通行碼（<code>ADMIN_PASSCODE</code>）解鎖完整名冊，即可列印紙本或另存 A4 PDF 呈送資安長核章。</p>
+          <p class="subtitle">請輸入後端設定的管理通行碼（<code>ADMIN_PASSCODE</code>）解鎖完整名冊，即可列印紙本或另存 A4 PDF 呈送核章。</p>
 
           <form id="unlock-form" class="filter-bar">
             <input type="password" id="admin-passcode" placeholder="請輸入資訊組管理通行碼" autocomplete="off" />
@@ -79,13 +77,13 @@
         <!-- 驗證成功後顯示的操作列與正式呈核報表 -->
         <div id="audit-workspace" style="display:none;">
           <div class="action-toolbar no-print">
-            <select id="audit-role-filter" style="max-width:230px;">
+            <select id="audit-role-filter" style="max-width:250px;">
               <option value="ALL">報表範圍：全部簽署人員</option>
-              <option value="校內教職員工">報表範圍：僅校內教職員工</option>
-              <option value="委外廠商人員">報表範圍：僅委外廠商人員</option>
-              <option value="兼任／協同人員">報表範圍：僅兼任／協同人員</option>
+              <option value="校內及教學人員">報表範圍：僅校內及教學人員</option>
+              <option value="委外廠商">報表範圍：僅委外廠商</option>
+              <option value="其他（校內版本）">報表範圍：僅其他（校內版本）</option>
             </select>
-            <button type="button" id="print-report-btn" class="btn btn-primary">🖨️ 列印 ／ 另存 PDF 呈送資安長審核</button>
+            <button type="button" id="print-report-btn" class="btn btn-primary">🖨️ 列印 ／ 另存 PDF 呈送審核</button>
             <button type="button" id="export-csv-btn" class="btn btn-secondary">📥 下載 Excel (CSV) 完整清冊</button>
           </div>
 
@@ -105,9 +103,10 @@
                   <th>簽署流水號</th>
                   <th>簽署時間</th>
                   <th>身分別</th>
-                  <th>單位／班級／廠商</th>
                   <th>姓名</th>
-                  <th>職稱／專案</th>
+                  <th>廠商名稱</th>
+                  <th>合約／專案名稱</th>
+                  <th>聯絡電話</th>
                   <th>副本寄送</th>
                   <th>簽章原件</th>
                 </tr>
@@ -119,19 +118,17 @@
               ※ 備註：本清冊由本校電子簽名系統自動產製，每筆紀錄皆對應經時間戳記歸檔於學校 Google Workspace 資安專用資料夾之親筆電子簽名 PDF 原件，供資通安全稽核備查。
             </div>
 
-            <!-- 四欄式公文呈核簽章框 -->
+            <!-- 三欄式公文呈核簽章框（資安長即校長） -->
             <table class="ciso-signoff-table">
               <thead>
                 <tr>
-                  <th>承辦人（資訊組）</th>
-                  <th>單位主管</th>
-                  <th>資安長（CISO）</th>
-                  <th>校長／機關首長</th>
+                  <th style="width:33.33%;">承辦人（資訊組）</th>
+                  <th style="width:33.33%;">單位主管</th>
+                  <th style="width:33.34%;">校長／資安長</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td>簽章與日期</td>
                   <td>簽章與日期</td>
                   <td>簽章與日期</td>
                   <td>簽章與日期</td>
@@ -205,9 +202,9 @@
       const kw = keywordInput.value.trim().toLowerCase();
 
       const filtered = publicRecords.filter(r => {
-        if (cat && r.unitCategory !== cat) return false;
+        if (cat && r.roleType !== cat) return false;
         if (kw) {
-          const text = `${r.organization} ${r.maskedName} ${r.serialTail} ${r.unitCategory}`.toLowerCase();
+          const text = `${r.roleType} ${r.maskedName} ${r.organization} ${r.serialTail}`.toLowerCase();
           if (!text.includes(kw)) return false;
         }
         return true;
@@ -221,10 +218,10 @@
       publicTbody.innerHTML = filtered.map(r => `
         <tr>
           <td>${escapeHtmlClient(r.signDate)}</td>
-          <td>${escapeHtmlClient(r.unitCategory)}</td>
-          <td>${escapeHtmlClient(r.organization)}</td>
-          <td><strong>${escapeHtmlClient(r.maskedName)}</strong></td>
           <td>${escapeHtmlClient(r.roleType)}</td>
+          <td><strong>${escapeHtmlClient(r.maskedName)}</strong></td>
+          <td>${escapeHtmlClient(r.organization || "—")}</td>
+          <td>${escapeHtmlClient(r.projectName || "—")}</td>
           <td><code>...${escapeHtmlClient(r.serialTail)}</code></td>
         </tr>
       `).join("");
@@ -234,7 +231,7 @@
     keywordInput.addEventListener("input", renderPublicTable);
     document.getElementById("refresh-btn").addEventListener("click", loadPublicProgress);
 
-    // === 資訊組長解鎖與產製資安長審核報表 ===
+    // === 資訊組長解鎖與產製審核報表 ===
     const unlockForm = document.getElementById("unlock-form");
     const unlockBtn = document.getElementById("unlock-btn");
     const passcodeInput = document.getElementById("admin-passcode");
@@ -285,7 +282,7 @@
 
       const tbody = document.getElementById("audit-tbody");
       if (list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">此篩選範圍目前無簽署紀錄</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;">此篩選範圍目前無簽署紀錄</td></tr>';
         return;
       }
 
@@ -297,9 +294,10 @@
             <td><code>${escapeHtmlClient(r.serialNo)}</code></td>
             <td>${escapeHtmlClient(r.timestamp)}</td>
             <td>${escapeHtmlClient(r.roleType)}</td>
-            <td>${escapeHtmlClient(r.unitCategory)} - ${escapeHtmlClient(r.organization)}</td>
             <td><strong>${escapeHtmlClient(r.signerName)}</strong></td>
-            <td>${escapeHtmlClient(r.jobTitle)}</td>
+            <td>${escapeHtmlClient(r.vendorName || "—")}</td>
+            <td>${escapeHtmlClient(r.projectName || "—")}</td>
+            <td>${escapeHtmlClient(r.phone || "—")}</td>
             <td>${escapeHtmlClient(r.mailStatus)}</td>
             <td>
               <a class="no-print" href="${safeUrl}" target="_blank" rel="noopener noreferrer">檢視PDF</a>
@@ -318,7 +316,10 @@
 
     document.getElementById("export-csv-btn").addEventListener("click", () => {
       const list = getFilteredAuditRecords();
-      const headers = ["序號", "簽署流水號", "簽署時間", "身分別", "所屬類別", "單位/班級/廠商", "姓名", "職稱/專案", "聯絡電話", "Email", "副本寄送狀態", "雲端PDF連結"];
+      const headers = [
+        "序號", "簽署流水號", "簽署時間", "身分別", "姓名",
+        "廠商名稱", "合約/專案名稱", "聯絡電話", "Email", "副本寄送狀態", "雲端PDF連結"
+      ];
 
       const escapeCsvCell = (val) => {
         let s = String(val || "").replace(/"/g, '""');
@@ -327,8 +328,8 @@
       };
 
       const rows = list.map((r, i) => [
-        i + 1, r.serialNo, r.timestamp, r.roleType, r.unitCategory,
-        r.organization, r.signerName, r.jobTitle, r.phone, r.email, r.mailStatus, r.pdfUrl
+        i + 1, r.serialNo, r.timestamp, r.roleType, r.signerName,
+        r.vendorName, r.projectName, r.phone, r.email, r.mailStatus, r.pdfUrl
       ].map(escapeCsvCell).join(","));
 
       const csvContent = "\uFEFF" + [headers.map(escapeCsvCell).join(","), ...rows].join("\r\n");
