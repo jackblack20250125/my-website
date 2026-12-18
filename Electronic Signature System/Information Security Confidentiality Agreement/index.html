@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>資安保密切結書｜線上簽署</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <style>
+    .role-tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      flex: 1;
+      min-width: 150px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .tab-btn.active {
+      border-color: var(--primary);
+      background: #eff6ff;
+      color: var(--primary);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="top-nav-row">
+        <a class="back-link" style="margin-bottom:0;" href="../index.html">← 返回電子簽名系統首頁</a>
+        <a class="nav-pill" href="./report.html">📊 簽署進度查詢 ／ 資安長審核報表 →</a>
+      </div>
+
+      <span class="header-badge"><span class="js-school-name">本校</span> 資訊安全管理</span>
+      <h1>資訊安全暨個人資料保密切結書</h1>
+      <div class="subtitle">Information Security Confidentiality Agreement ｜ 簽署日期：<span class="js-today-date"></span>
+      </div>
+
+      <div class="role-tabs" role="tablist">
+        <button type="button" class="tab-btn active" id="tab-staff">校內及教學人員</button>
+        <button type="button" class="tab-btn" id="tab-vendor">委外廠商</button>
+        <button type="button" class="tab-btn" id="tab-other">其他</button>
+      </div>
+
+      <!-- 校內及教學人員 / 其他 條文 -->
+      <div id="staff-terms" class="terms-box">
+        <strong>立切結書人因於本校任職、執行職務或承攬資通系統／軟硬體維護業務，承諾恪遵下列事項：</strong>
+        <ol>
+          <li>確實遵守《資通安全管理法》、《個人資料保護法》及本校資通安全與個資保護相關管理規範。</li>
+          <li>因職務或業務知悉、持有之公務機密、教職員工生個人資料、網路架構及帳號密碼，均負嚴格保密義務，絕不私自蒐集、複製、外洩、竄改或作非公務／非合約目的之使用。</li>
+          <li>未經本校資訊組事前核准，不得於校內設備安裝非授權軟體、私設遠端連線後門或將校內機敏資料攜出。</li>
+          <li>於離職、調職或承攬契約終止時，應立即繳回或銷毀所持有之本校資料與通行權限；本保密義務於職務或契約關係終止後仍持續有效。</li>
+          <li>如有違反上述規定致本校或第三人受有損害，立切結書人願負相關行政、民事賠償及刑事法律責任。</li>
+        </ol>
+      </div>
+
+      <!-- 委外廠商條文（潤飾版） -->
+      <div id="vendor-terms" class="terms-box" style="display:none;">
+        <strong><span class="js-school-name">本校</span>委外廠商執行人員保密切結書</strong>
+        <p style="margin:10px 0 8px 0;">
+          立切結書人受所屬廠商委派至<strong><span
+              class="js-school-name">本校</span></strong>（以下簡稱本校）處理業務，謹聲明恪遵本校下列工作規定。對於執行業務期間所持有或知悉之資訊系統作業機密及敏感性業務檔案資料，保證善盡保密義務與責任；非經本校權責人員書面核准，不得擷取、留存、傳遞或以任何方式提供予無業務關係之第三人。如有違反，願賠償因此所生之一切損害，並依法負相關民、刑事責任，絕無異議。
+        </p>
+        <ol>
+          <li>未經申請核准，不得私自將本校之資訊設備、媒體檔案及公務文書攜出。</li>
+          <li>未經本校業務相關人員確認並代為申請核准，不得任意將攜入之資訊設備連接本校網路；若經核准連接本校網路，嚴禁使用數據機或無線傳輸等設備另行連接外部網路。</li>
+          <li>經核准攜入之資訊設備欲連接本校網路或其他資訊設備前，須經主機房／掃毒專責人員完成病毒、漏洞或後門程式檢測，通過並張貼合格標籤於外觀醒目處後，始得使用以備稽查。</li>
+          <li>廠商駐點服務及專責維護人員，原則應使用本校配發之個人電腦與周邊設備，並以使用校內網路為限；如因業務需使用本校電子郵件、目錄服務或連接網際網路，均須經業務相關人員確認並完成申請核准。</li>
+          <li>本校得定期或不定期派員查核或稽核立切結書人是否遵循上述工作規定。</li>
+          <li>本保密切結書不因立切結書人離職或職務異動而失效。</li>
+          <li>立切結書人若違反本保密切結書所定保密義務與工作規定致生損害，其所屬公司或廠商應負連帶賠償責任。</li>
+        </ol>
+      </div>
+
+      <form id="confidentiality-form">
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="signerName">姓名<span class="req">*</span></label>
+            <input type="text" id="signerName" name="signerName" placeholder="請輸入真實姓名" required />
+          </div>
+
+          <!-- 僅「委外廠商」顯示 -->
+          <div class="form-group vendor-only" style="display:none;">
+            <label for="vendorName">廠商名稱<span class="req">*</span></label>
+            <input type="text" id="vendorName" name="vendorName" placeholder="例：○○資訊股份有限公司" />
+          </div>
+
+          <div class="form-group vendor-only" style="display:none;">
+            <label for="projectName">合約／維護專案名稱<span class="req">*</span></label>
+            <input type="text" id="projectName" name="projectName" placeholder="例：校務系統維護案" />
+          </div>
+
+          <div class="form-group vendor-only" style="display:none;">
+            <label for="phone">聯絡電話</label>
+            <input type="tel" id="phone" name="phone" placeholder="例：09xx-xxxxxx" />
+          </div>
+
+          <div class="form-group full">
+            <label for="email">電子郵件（簽署完成後系統將自動寄送 PDF 切結書副本至此信箱）<span class="req">*</span></label>
+            <input type="email" id="email" name="email" placeholder="example@lchs.kh.edu.tw" required />
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="agreeCheck" required />
+          <span>本人已詳閱並完全同意上述保密條款，確認以下電子簽名具本人親筆簽署之同等效力。</span>
+        </label>
+
+        <div class="sig-wrapper">
+          <div class="sig-header">
+            <label>立切結書人手寫簽名（請以手指、觸控筆或滑鼠簽署）<span class="req">*</span></label>
+            <button type="button" id="clear-sig-btn" class="btn btn-outline">清除重簽</button>
+          </div>
+          <div class="sig-canvas-box">
+            <canvas id="signature-pad"></canvas>
+          </div>
+        </div>
+
+        <button type="submit" id="submit-btn" class="btn btn-primary">確認送出切結書並寄送 PDF 副本</button>
+        <div id="status-box" class="status-banner"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../assets/signature.js"></script>
+  <script>
+    let currentRoleTab = "staff";
+
+    const tabStaff = document.getElementById("tab-staff");
+    const tabVendor = document.getElementById("tab-vendor");
+    const tabOther = document.getElementById("tab-other");
+    const staffTerms = document.getElementById("staff-terms");
+    const vendorTerms = document.getElementById("vendor-terms");
+
+    function selectRoleTab(tab) {
+      currentRoleTab = tab;
+      const isVendor = tab === "vendor";
+
+      tabStaff.classList.toggle("active", tab === "staff");
+      tabVendor.classList.toggle("active", tab === "vendor");
+      tabOther.classList.toggle("active", tab === "other");
+
+      staffTerms.style.display = isVendor ? "none" : "block";
+      vendorTerms.style.display = isVendor ? "block" : "none";
+
+      document.querySelectorAll(".vendor-only").forEach(el => {
+        el.style.display = isVendor ? "flex" : "none";
+        el.querySelectorAll("input[data-req='1']").forEach(inp => {
+          inp.required = isVendor;
+        });
+      });
+    }
+
+    document.querySelectorAll(".vendor-only input[required]").forEach(inp => {
+      inp.setAttribute("data-req", "1");
+      inp.required = false;
+    });
+
+    tabStaff.addEventListener("click", () => selectRoleTab("staff"));
+    tabVendor.addEventListener("click", () => selectRoleTab("vendor"));
+    tabOther.addEventListener("click", () => selectRoleTab("other"));
+
+    setupSignatureForm({
+      formId: "confidentiality-form",
+      formType: "confidentiality",
+      buildPayload: (form) => {
+        const isVendor = currentRoleTab === "vendor";
+        const roleLabel = isVendor
+          ? "委外廠商"
+          : (currentRoleTab === "other" ? "其他（校內版本）" : "校內及教學人員");
+        return {
+          roleType: roleLabel,
+          docVariant: isVendor ? "vendor" : "staff_simplified",
+          signerName: form.signerName.value.trim(),
+          vendorName: isVendor ? form.vendorName.value.trim() : "",
+          projectName: isVendor ? form.projectName.value.trim() : "",
+          phone: isVendor ? form.phone.value.trim() : "",
+          email: form.email.value.trim()
+        };
+      }
+    });
+  </script>
+</body>
+
+</html>

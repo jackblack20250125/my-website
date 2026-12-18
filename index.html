@@ -17,6 +17,7 @@
             --grad-learn: linear-gradient(135deg, #ffeaa7, #ffa502);
             --grad-header: linear-gradient(120deg, #3742fa, #0984e3);
             --grad-tablet: linear-gradient(135deg, #a29bfe, #6c5ce7);
+            --grad-sign: linear-gradient(135deg, #54a0ff, #2e86de);
         }
 
         body {
@@ -30,9 +31,9 @@
         /* 頂部 Header 設計 */
         .hero-header {
             background: var(--grad-header);
-            padding: 3rem 1rem 5rem; /* Bootstrap spacing units are distinct, using rem for custom header */
+            padding: 3rem 1rem 5rem;
             position: relative;
-            clip-path: polygon(0 0, 100% 0, 100% 85%, 0 100%); /* 斜切造型 */
+            clip-path: polygon(0 0, 100% 0, 100% 85%, 0 100%);
         }
 
         /* 卡片自定義樣式 (混合 Bootstrap) */
@@ -42,13 +43,13 @@
             transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
             background: white;
             overflow: hidden;
-            border-top: 5px solid transparent; /* 預留頂部色條 */
+            border-top: 5px solid transparent;
         }
         
         /* 懸浮效果：上浮 + 陰影加深 */
         .hover-lift:hover {
             transform: translateY(-10px);
-            box-shadow: 0 1rem 3rem rgba(0,0,0,.175) !important; /* Bootstrap shadow-lg level */
+            box-shadow: 0 1rem 3rem rgba(0,0,0,.175) !important;
             z-index: 10;
         }
 
@@ -57,6 +58,7 @@
         .border-manage { border-color: #2ed573; }
         .border-learn  { border-color: #ffa502; }
         .border-tablet { border-color: #6c5ce7; }
+        .border-sign   { border-color: #2e86de; }
 
         /* 圖示容器 */
         .icon-circle {
@@ -67,7 +69,7 @@
             align-items: center;
             justify-content: center;
             margin: 0 auto 1.5rem;
-            transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); /* 彈性旋轉效果 */
+            transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
 
         .icon-circle svg { width: 32px; fill: white; }
@@ -96,6 +98,7 @@
         .bg-manage { background: var(--grad-manage); }
         .bg-learn  { background: var(--grad-learn); }
         .bg-tablet { background: var(--grad-tablet); }
+        .bg-sign   { background: var(--grad-sign); }
         .bg-gray   { background: #dfe6e9; color: #636e72; }
         
         /* 進場動畫 (Slide Up) */
@@ -203,16 +206,16 @@
             </div>
 
             <div class="col-12 col-md-6 col-lg-4 animate-up delay-4">
-                <div class="card h-100 custom-card bg-light text-secondary border-0 opacity-75">
+                <div class="card h-100 custom-card hover-lift border-sign shadow-sm" onclick="window.location.href='Electronic Signature System/index.html'" role="button">
                     <div class="card-body p-4 text-center">
-                        <span class="badge rounded-pill bg-secondary position-absolute top-0 end-0 m-3">建置中</span>
+                        <span class="badge rounded-pill bg-success position-absolute top-0 end-0 m-3 shadow-sm">運行中</span>
                         
-                        <div class="icon-circle bg-gray">
-                            <svg viewBox="0 0 512 512"><path d="M256 0c4.6 0 9.2 1 13.4 2.9L457.7 82.8c22.9 9.8 37.6 32.2 37.6 57.1c0 158-86.2 299.5-219.9 361c-12.7 5.8-27.4 5.8-40.1 0C101.2 439.5 15 298 15 140c0-24.9 14.7-47.3 37.6-57.1L242.6 2.9C246.8 1 251.4 0 256 0zM224 160c0-17.7 14.3-32 32-32s32 14.3 32 32V288c0 17.7-14.3 32-32 32s-32-14.3-32-32V160zm32 192c17.7 0 32 14.3 32 32s-14.3 32-32 32s-32-14.3-32-32s14.3-32 32-32z"/></svg>
+                        <div class="icon-circle bg-sign shadow-sm">
+                            <svg viewBox="0 0 512 512"><path d="M88 64C39.4 64 0 103.4 0 152V424c0 48.6 39.4 88 88 88H360c48.6 0 88-39.4 88-88V312c0-13.3-10.7-24-24-24s-24 10.7-24 24V424c0 22.1-17.9 40-40 40H88c-22.1 0-40-17.9-40-40V152c0-22.1 17.9-40 40-40H200c13.3 0 24-10.7 24-24s-10.7-24-24-24H88zM216 248L368 96l48 48L264 296l-64 16 16-64zM388 76l28-28c13.3-13.3 34.7-13.3 48 0s13.3 34.7 0 48l-28 28-48-48z"/></svg>
                         </div>
-                        <h3 class="h4 fw-bold mb-2">資通安全規範</h3>
-                        <p class="small mb-4">系統模組開發測試中，暫不開放。</p>
-                        <button class="btn btn-secondary w-100 rounded-pill disabled" disabled>尚未開放</button>
+                        <h3 class="h4 fw-bold mb-2">線上簽署系統</h3>
+                        <p class="text-muted mb-4 small">資安保密切結與數位學習同意書線上簽署。</p>
+                        <a href="Electronic Signature System/index.html" class="btn btn-gradient bg-sign w-100 rounded-pill shadow-sm" onclick="event.stopPropagation();">進入系統</a>
                     </div>
                 </div>
             </div>

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>資安保密切結書｜簽署進度查詢與資安長審核報表</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <!-- 頂部導覽列（列印審核報表時自動隱藏） -->
+      <div class="top-nav-row no-print">
+        <a class="back-link" style="margin-bottom:0;" href="./index.html">← 返回資安保密切結書簽署頁</a>
+        <button type="button" id="refresh-btn" class="btn btn-outline">重新整理進度</button>
+      </div>
+
+      <!-- 第一區：公開去識別化進度看板（列印審核報表時自動隱藏） -->
+      <div class="no-print">
+        <span class="header-badge"><span class="js-school-name">本校</span> 資安切結簽署進度看板</span>
+        <h1>各處室／班級／委外廠商 簽署進度查詢</h1>
+        <div class="subtitle">為保護個人資料，公開查詢畫面僅顯示去識別化遮罩姓名與流水號末五碼。</div>
+
+        <div id="stats-container" class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">資料讀取中...</div>
+            <div class="stat-value">--</div>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <select id="public-cat-filter">
+            <option value="">全部所屬類別</option>
+            <option value="行政處室">行政處室</option>
+            <option value="各班級導師">各班級導師</option>
+            <option value="科任／專任教師">科任／專任教師</option>
+            <option value="兼任／協同人員">兼任／協同人員</option>
+            <option value="委外廠商">委外廠商</option>
+          </select>
+          <input type="text" id="public-keyword" placeholder="搜尋處室、班級（如 701）、廠商名稱或流水號末五碼..." />
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>簽署日期</th>
+                <th>所屬類別</th>
+                <th>處室／班級／廠商名稱</th>
+                <th>姓名（個資遮罩）</th>
+                <th>身分別</th>
+                <th>流水號末五碼</th>
+              </tr>
+            </thead>
+            <tbody id="public-tbody">
+              <tr><td colspan="6" style="text-align:center;color:#64748b;">正在連線讀取最新簽署進度...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 第二區：資訊組長專屬 - 資安長審核報表產製區 -->
+      <div class="admin-box">
+        <div class="no-print">
+          <h2>🔐 資訊組專用：稽核清冊下載 ＆ 呈送資安長審核報表</h2>
+          <p class="subtitle">請輸入後端設定的管理通行碼（<code>ADMIN_PASSCODE</code>）解鎖完整名冊，即可列印紙本或另存 A4 PDF 呈送資安長核章。</p>
+
+          <form id="unlock-form" class="filter-bar">
+            <input type="password" id="admin-passcode" placeholder="請輸入資訊組管理通行碼" autocomplete="off" />
+            <button type="submit" id="unlock-btn" class="btn btn-primary">驗證並載入審核報表</button>
+          </form>
+          <div id="admin-status" class="status-banner"></div>
+        </div>
+
+        <!-- 驗證成功後顯示的操作列與正式呈核報表 -->
+        <div id="audit-workspace" style="display:none;">
+          <div class="action-toolbar no-print">
+            <select id="audit-role-filter" style="max-width:230px;">
+              <option value="ALL">報表範圍：全部簽署人員</option>
+              <option value="校內教職員工">報表範圍：僅校內教職員工</option>
+              <option value="委外廠商人員">報表範圍：僅委外廠商人員</option>
+              <option value="兼任／協同人員">報表範圍：僅兼任／協同人員</option>
+            </select>
+            <button type="button" id="print-report-btn" class="btn btn-primary">🖨️ 列印 ／ 另存 PDF 呈送資安長審核</button>
+            <button type="button" id="export-csv-btn" class="btn btn-secondary">📥 下載 Excel (CSV) 完整清冊</button>
+          </div>
+
+          <!-- A4 正式簽核報表本體 -->
+          <div class="audit-report-sheet" id="official-audit-report">
+            <div class="audit-title"><span class="js-school-name">本校</span> 資訊安全暨個人資料保密切結書 簽署稽核清冊</div>
+            <div class="audit-meta-row">
+              <span id="audit-scope-label">稽核範圍：全部簽署人員</span>
+              <span id="audit-count-label">簽署總計：0 份</span>
+              <span id="audit-time-label">製表時間：--</span>
+            </div>
+
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>序號</th>
+                  <th>簽署流水號</th>
+                  <th>簽署時間</th>
+                  <th>身分別</th>
+                  <th>單位／班級／廠商</th>
+                  <th>姓名</th>
+                  <th>職稱／專案</th>
+                  <th>副本寄送</th>
+                  <th>簽章原件</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+
+            <div style="font-size:0.8rem;color:#475569;margin-top:10px;">
+              ※ 備註：本清冊由本校電子簽名系統自動產製，每筆紀錄皆對應經時間戳記歸檔於學校 Google Workspace 資安專用資料夾之親筆電子簽名 PDF 原件，供資通安全稽核備查。
+            </div>
+
+            <!-- 四欄式公文呈核簽章框 -->
+            <table class="ciso-signoff-table">
+              <thead>
+                <tr>
+                  <th>承辦人（資訊組）</th>
+                  <th>單位主管</th>
+                  <th>資安長（CISO）</th>
+                  <th>校長／機關首長</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>簽章與日期</td>
+                  <td>簽章與日期</td>
+                  <td>簽章與日期</td>
+                  <td>簽章與日期</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="../assets/signature.js"></script>
+  <script>
+    let publicRecords = [];
+    let fullAuditRecords = [];
+    let reportGeneratedAt = "";
+
+    const statsContainer = document.getElementById("stats-container");
+    const publicTbody = document.getElementById("public-tbody");
+    const catFilter = document.getElementById("public-cat-filter");
+    const keywordInput = document.getElementById("public-keyword");
+
+    async function loadPublicProgress() {
+      publicTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;">正在同步最新簽署資料...</td></tr>';
+      try {
+        const data = await callGasApi({ action: "public_progress" });
+        publicRecords = data.records || [];
+        renderStats(data.totalCount || 0, data.categoryCounts || {}, data.expectedCounts || {});
+        renderPublicTable();
+      } catch (err) {
+        publicTbody.innerHTML = `<tr><td colspan="6" style="color:#991b1b;text-align:center;">讀取失敗：${escapeHtmlClient(err.message)}</td></tr>`;
+      }
+    }
+
+    function renderStats(totalCount, counts, expected) {
+      let html = `
+        <div class="stat-card">
+          <div class="stat-label">總計已完成簽署</div>
+          <div class="stat-value">${totalCount} <span style="font-size:0.85rem;font-weight:600;">份</span></div>
+        </div>
+      `;
+
+      Object.keys(counts).forEach(cat => {
+        const signed = counts[cat] || 0;
+        const target = expected[cat] || 0;
+        let subInfo = "";
+        let barHtml = "";
+
+        if (target > 0) {
+          const pct = Math.min(100, Math.round((signed / target) * 100));
+          subInfo = `<span style="font-size:0.82rem;color:#475569;"> / ${target} (${pct}%)</span>`;
+          barHtml = `<div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%"></div></div>`;
+        }
+
+        html += `
+          <div class="stat-card">
+            <div class="stat-label">${escapeHtmlClient(cat)}</div>
+            <div class="stat-value">${signed}${subInfo}</div>
+            ${barHtml}
+          </div>
+        `;
+      });
+
+      statsContainer.innerHTML = html;
+    }
+
+    function renderPublicTable() {
+      const cat = catFilter.value;
+      const kw = keywordInput.value.trim().toLowerCase();
+
+      const filtered = publicRecords.filter(r => {
+        if (cat && r.unitCategory !== cat) return false;
+        if (kw) {
+          const text = `${r.organization} ${r.maskedName} ${r.serialTail} ${r.unitCategory}`.toLowerCase();
+          if (!text.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        publicTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;">目前尚無符合篩選條件的簽署紀錄</td></tr>';
+        return;
+      }
+
+      publicTbody.innerHTML = filtered.map(r => `
+        <tr>
+          <td>${escapeHtmlClient(r.signDate)}</td>
+          <td>${escapeHtmlClient(r.unitCategory)}</td>
+          <td>${escapeHtmlClient(r.organization)}</td>
+          <td><strong>${escapeHtmlClient(r.maskedName)}</strong></td>
+          <td>${escapeHtmlClient(r.roleType)}</td>
+          <td><code>...${escapeHtmlClient(r.serialTail)}</code></td>
+        </tr>
+      `).join("");
+    }
+
+    catFilter.addEventListener("change", renderPublicTable);
+    keywordInput.addEventListener("input", renderPublicTable);
+    document.getElementById("refresh-btn").addEventListener("click", loadPublicProgress);
+
+    // === 資訊組長解鎖與產製資安長審核報表 ===
+    const unlockForm = document.getElementById("unlock-form");
+    const unlockBtn = document.getElementById("unlock-btn");
+    const passcodeInput = document.getElementById("admin-passcode");
+    const adminStatus = document.getElementById("admin-status");
+    const auditWorkspace = document.getElementById("audit-workspace");
+    const auditRoleFilter = document.getElementById("audit-role-filter");
+
+    unlockForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const code = passcodeInput.value;
+      adminStatus.className = "status-banner";
+      if (!code) {
+        adminStatus.className = "status-banner error";
+        adminStatus.textContent = "請先輸入管理通行碼。";
+        return;
+      }
+
+      unlockBtn.disabled = true;
+      unlockBtn.textContent = "驗證與載入清冊中...";
+      try {
+        const res = await callGasApi({ action: "admin_report", passcode: code });
+        fullAuditRecords = res.records || [];
+        reportGeneratedAt = res.generatedAt || "";
+        passcodeInput.value = "";
+        auditWorkspace.style.display = "block";
+        renderAuditReport();
+      } catch (err) {
+        adminStatus.className = "status-banner error";
+        adminStatus.textContent = err.message;
+      } finally {
+        unlockBtn.disabled = false;
+        unlockBtn.textContent = "驗證並載入審核報表";
+      }
+    });
+
+    function getFilteredAuditRecords() {
+      const role = auditRoleFilter.value;
+      if (role === "ALL") return fullAuditRecords;
+      return fullAuditRecords.filter(r => r.roleType === role);
+    }
+
+    function renderAuditReport() {
+      const list = getFilteredAuditRecords();
+      const roleText = auditRoleFilter.options[auditRoleFilter.selectedIndex].text;
+      document.getElementById("audit-scope-label").textContent = roleText.replace("報表範圍：", "稽核範圍：");
+      document.getElementById("audit-count-label").textContent = `簽署總計：共 ${list.length} 份`;
+      document.getElementById("audit-time-label").textContent = `製表時間：${reportGeneratedAt}`;
+
+      const tbody = document.getElementById("audit-tbody");
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">此篩選範圍目前無簽署紀錄</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map((r, idx) => {
+        const safeUrl = String(r.pdfUrl || "").startsWith("https://") ? escapeHtmlClient(r.pdfUrl) : "#";
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><code>${escapeHtmlClient(r.serialNo)}</code></td>
+            <td>${escapeHtmlClient(r.timestamp)}</td>
+            <td>${escapeHtmlClient(r.roleType)}</td>
+            <td>${escapeHtmlClient(r.unitCategory)} - ${escapeHtmlClient(r.organization)}</td>
+            <td><strong>${escapeHtmlClient(r.signerName)}</strong></td>
+            <td>${escapeHtmlClient(r.jobTitle)}</td>
+            <td>${escapeHtmlClient(r.mailStatus)}</td>
+            <td>
+              <a class="no-print" href="${safeUrl}" target="_blank" rel="noopener noreferrer">檢視PDF</a>
+              <span class="print-only-inline">✓ 已歸檔</span>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    auditRoleFilter.addEventListener("change", renderAuditReport);
+
+    document.getElementById("print-report-btn").addEventListener("click", () => {
+      window.print();
+    });
+
+    document.getElementById("export-csv-btn").addEventListener("click", () => {
+      const list = getFilteredAuditRecords();
+      const headers = ["序號", "簽署流水號", "簽署時間", "身分別", "所屬類別", "單位/班級/廠商", "姓名", "職稱/專案", "聯絡電話", "Email", "副本寄送狀態", "雲端PDF連結"];
+
+      const escapeCsvCell = (val) => {
+        let s = String(val || "").replace(/"/g, '""');
+        if (/^[=+\-@]/.test(s)) s = "'" + s;
+        return `"${s}"`;
+      };
+
+      const rows = list.map((r, i) => [
+        i + 1, r.serialNo, r.timestamp, r.roleType, r.unitCategory,
+        r.organization, r.signerName, r.jobTitle, r.phone, r.email, r.mailStatus, r.pdfUrl
+      ].map(escapeCsvCell).join(","));
+
+      const csvContent = "\uFEFF" + [headers.map(escapeCsvCell).join(","), ...rows].join("\r\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      a.href = url;
+      a.download = `資安保密切結書稽核清冊_${dateTag}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    document.addEventListener("DOMContentLoaded", loadPublicProgress);
+  </script>
+</body>
+</html>
