@@ -51,15 +51,6 @@
             <form id="access-log-form">
                 <div class="form-grid">
                     <div class="form-group">
-                        <label for="docNumber">文件編號（選填）</label>
-                        <input type="text" id="docNumber" name="docNumber" placeholder="例：115-MR-01" />
-                    </div>
-                    <div class="form-group">
-                        <label for="handlerName">承辦人（選填）</label>
-                        <input type="text" id="handlerName" name="handlerName" placeholder="例：資訊組長" />
-                    </div>
-
-                    <div class="form-group">
                         <label for="visitDate">進出日期<span class="req">*</span></label>
                         <input type="date" id="visitDate" name="visitDate" required />
                     </div>
@@ -149,13 +140,11 @@
 
     <script src="../assets/signature.js"></script>
     <script>
-        // 預設今天日期
         const visitDateInput = document.getElementById("visitDate");
         if (visitDateInput && !visitDateInput.value) {
             visitDateInput.value = new Date().toISOString().slice(0, 10);
         }
 
-        // 雙簽名畫布初始化（若 assets/signature.js 只有單畫布輔助，這裡直接綁定兩個 canvas）
         function initPad(canvasId, clearBtnId) {
             const canvas = document.getElementById(canvasId);
             const ctx = canvas.getContext("2d");
@@ -227,8 +216,6 @@
             const mediaChecked = Array.from(form.querySelectorAll('input[name="media"]:checked')).map(i => i.value);
             const payload = {
                 formType: "access_log",
-                docNumber: form.docNumber.value.trim(),
-                handlerName: form.handlerName.value.trim(),
                 visitDate: form.visitDate.value,
                 entryTime: form.entryTime.value,
                 exitTime: form.exitTime.value,
