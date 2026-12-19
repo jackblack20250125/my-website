@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="../assets/style.css" />
     <style>
         .container {
-            max-width: 1160px;
+            max-width: 1200px;
         }
 
         .access-report-sheet {
@@ -23,7 +23,7 @@
 
         .access-report-sheet .data-table {
             width: 100%;
-            min-width: 1040px;
+            min-width: 1080px;
             table-layout: fixed;
             border-collapse: collapse;
             font-size: 0.82rem;
@@ -37,6 +37,12 @@
             vertical-align: middle;
         }
 
+        .row-check {
+            width: 17px;
+            height: 17px;
+            cursor: pointer;
+        }
+
         .exit-inline-group {
             display: flex;
             gap: 4px;
@@ -46,7 +52,7 @@
         }
 
         .exit-inline-group input[type="time"] {
-            width: 102px;
+            width: 100px;
             padding: 4px 6px;
             font-size: 0.78rem;
             border: 1px solid var(--border);
@@ -60,9 +66,38 @@
             margin: 0;
         }
 
+        .toolbar-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .toolbar-row select,
+        .toolbar-row input[type="date"] {
+            width: auto;
+            padding: 8px 10px;
+            font-size: 0.86rem;
+        }
+
+        .toolbar-row .btn {
+            width: auto;
+            padding: 8px 14px;
+            font-size: 0.86rem;
+            margin: 0;
+        }
+
+        .selection-hint {
+            font-size: 0.84rem;
+            color: var(--primary);
+            font-weight: 700;
+            margin-left: auto;
+        }
+
         .ciso-signoff-table {
             width: 100%;
-            min-width: 1040px;
+            min-width: 1080px;
             table-layout: fixed;
             border-collapse: collapse;
             margin-top: 16px;
@@ -85,9 +120,19 @@
             display: inline-block;
             padding: 2px 6px;
             border-radius: 999px;
-            font-size: 0.74rem;
+            font-size: 0.73rem;
             background: #fef3c7;
             color: #92400e;
+            font-weight: 600;
+        }
+
+        .badge-reviewed {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 999px;
+            font-size: 0.73rem;
+            background: #dcfce7;
+            color: #166534;
             font-weight: 600;
         }
 
@@ -114,6 +159,10 @@
                 width: 100%;
                 font-size: 8.5pt;
             }
+
+            tr.unselected-for-print {
+                display: none !important;
+            }
         }
     </style>
 </head>
@@ -129,7 +178,7 @@
             <div class="no-print">
                 <span class="header-badge"><span class="js-school-name">本校</span> 管制區進出管理</span>
                 <h1>管制區域人員進出登記紀錄查詢</h1>
-                <div class="subtitle">公開查詢顯示去識別化遮罩姓名；驗證管理通行碼後可補填「離開時間」、檢視 PDF 與產製三欄核章報表。</div>
+                <div class="subtitle">公開查詢顯示去識別化遮罩姓名；驗證通行碼後可補填「離開時間」、自選列印範圍並註記「已呈核」。</div>
 
                 <div class="filter-bar">
                     <input type="date" id="filter-date" />
@@ -167,7 +216,7 @@
             <div class="admin-box">
                 <div class="no-print">
                     <h2>🔐 資訊組專用：補填離開時間 ＆ 呈送資安長審核報表</h2>
-                    <p class="subtitle">輸入管理通行碼（<code>ADMIN_PASSCODE</code>）解鎖完整紀錄，可直接於列內補填離開時間、匯出 CSV 或列印 A4 報表。</p>
+                    <p class="subtitle">預設載入「未呈核」紀錄，且自動勾選「已填妥離開時間」之完成項目；印出核章後按「註記為已呈核」即可避免下次重印。</p>
 
                     <form id="unlock-form" class="filter-bar">
                         <input type="password" id="admin-passcode" placeholder="請輸入資訊組管理通行碼" autocomplete="off" />
@@ -177,32 +226,52 @@
                 </div>
 
                 <div id="admin-workspace" style="display:none;">
-                    <div class="action-toolbar no-print">
-                        <button type="button" id="print-btn" class="btn btn-primary">🖨️ 列印 ／ 另存 PDF 呈送審核</button>
-                        <button type="button" id="export-csv-btn" class="btn btn-secondary">📥 下載 Excel (CSV)
-                            清冊</button>
+                    <div class="toolbar-row no-print">
+                        <select id="admin-review-filter">
+                            <option value="UNREVIEWED" selected>呈核狀態：僅顯示未呈核（預設）</option>
+                            <option value="REVIEWED">呈核狀態：僅顯示已呈核</option>
+                            <option value="ALL">呈核狀態：顯示全部</option>
+                        </select>
+
+                        <input type="date" id="admin-date-from" title="起始日期" />
+                        <span style="color:var(--muted);font-size:0.85rem;">至</span>
+                        <input type="date" id="admin-date-to" title="結束日期" />
+
+                        <span class="selection-hint" id="selected-count-hint">已勾選 0 筆準備列印</span>
+                    </div>
+
+                    <div class="toolbar-row no-print">
+                        <button type="button" id="print-btn" class="btn btn-primary">🖨️ 列印勾選項目 ／ 另存 PDF</button>
+                        <button type="button" id="mark-reviewed-btn" class="btn btn-secondary">✅ 將勾選項目註記為「已呈核」</button>
+                        <button type="button" id="unmark-reviewed-btn" class="btn btn-outline">↩️ 取消呈核註記</button>
+                        <button type="button" id="export-csv-btn" class="btn btn-outline">📥 匯出勾選項目 CSV</button>
                     </div>
 
                     <div class="access-report-sheet">
                         <div class="audit-title"><span class="js-school-name">本校</span> 管制區域人員進出登記清冊</div>
                         <div class="audit-meta-row">
-                            <span id="report-count-label">紀錄總計：0 筆</span>
+                            <span id="report-count-label">本次列印：共 0 筆</span>
                             <span id="report-time-label">製表時間：--</span>
                         </div>
 
                         <table class="data-table">
                             <thead>
                                 <tr>
-                                    <th style="width:46px;">序號</th>
-                                    <th style="width:118px;">流水號</th>
-                                    <th style="width:98px;">進出日期</th>
-                                    <th style="width:74px;">進入</th>
-                                    <th style="width:168px;">離開時間／補填</th>
-                                    <th style="width:115px;">單位</th>
-                                    <th style="width:82px;">姓名</th>
-                                    <th style="width:140px;">事由</th>
-                                    <th style="width:62px;">設備</th>
-                                    <th style="width:69px;">原件</th>
+                                    <th class="no-print" style="width:38px;text-align:center;">
+                                        <input type="checkbox" id="select-all-admin" class="row-check"
+                                            title="全選／取消全選" />
+                                    </th>
+                                    <th style="width:44px;text-align:center;">序號</th>
+                                    <th style="width:116px;">流水號</th>
+                                    <th style="width:94px;">進出日期</th>
+                                    <th style="width:66px;">進入</th>
+                                    <th style="width:166px;">離開時間／補填</th>
+                                    <th style="width:108px;">單位</th>
+                                    <th style="width:78px;">姓名</th>
+                                    <th style="width:132px;">事由</th>
+                                    <th style="width:56px;text-align:center;">設備</th>
+                                    <th class="no-print" style="width:92px;text-align:center;">呈核狀態</th>
+                                    <th style="width:62px;text-align:center;">原件</th>
                                 </tr>
                             </thead>
                             <tbody id="admin-tbody"></tbody>
@@ -238,6 +307,7 @@
     <script>
         let publicLogs = [];
         let adminLogs = [];
+        let selectedSerials = new Set();
         let currentPasscode = "";
 
         const publicTbody = document.getElementById("public-tbody");
@@ -298,11 +368,17 @@
         });
         document.getElementById("refresh-btn").addEventListener("click", loadPublicLogs);
 
+        // === 管理解鎖、補填離開時間與呈核狀態管理 ===
         const unlockForm = document.getElementById("unlock-form");
         const unlockBtn = document.getElementById("unlock-btn");
         const passcodeInput = document.getElementById("admin-passcode");
         const adminStatus = document.getElementById("admin-status");
         const adminWorkspace = document.getElementById("admin-workspace");
+
+        const adminReviewFilter = document.getElementById("admin-review-filter");
+        const adminDateFrom = document.getElementById("admin-date-from");
+        const adminDateTo = document.getElementById("admin-date-to");
+        const selectAllAdmin = document.getElementById("select-all-admin");
 
         unlockForm.addEventListener("submit", async (e) => {
             e.preventDefault();
@@ -316,13 +392,10 @@
             unlockBtn.disabled = true;
             unlockBtn.textContent = "驗證與載入中...";
             try {
-                const res = await callGasApi({ action: "access_log_admin", passcode: code });
+                await fetchAdminLogs(code, true);
                 currentPasscode = code;
-                adminLogs = res.records || [];
                 passcodeInput.value = "";
                 adminWorkspace.style.display = "block";
-                document.getElementById("report-time-label").textContent = `製表時間：${res.generatedAt || ""}`;
-                renderAdminLogs();
             } catch (err) {
                 adminStatus.className = "status-banner error";
                 adminStatus.textContent = err.message;
@@ -332,19 +405,88 @@
             }
         });
 
+        async function fetchAdminLogs(code, autoSelectDefault) {
+            const res = await callGasApi({ action: "access_log_admin", passcode: code });
+            adminLogs = res.records || [];
+            document.getElementById("report-time-label").textContent = `製表時間：${res.generatedAt || ""}`;
+            if (autoSelectDefault) {
+                applyDefaultSelection();
+            }
+            renderAdminLogs();
+        }
+
+        function getFilteredAdminLogs() {
+            const rev = adminReviewFilter.value;
+            const dFrom = adminDateFrom.value;
+            const dTo = adminDateTo.value;
+
+            return adminLogs.filter(r => {
+                const isReviewed = Boolean(String(r.reviewStatus || "").trim());
+                if (rev === "UNREVIEWED" && isReviewed) return false;
+                if (rev === "REVIEWED" && !isReviewed) return false;
+                const vDate = String(r.visitDate || "").slice(0, 10);
+                if (dFrom && vDate < dFrom) return false;
+                if (dTo && vDate > dTo) return false;
+                return true;
+            });
+        }
+
+        function applyDefaultSelection() {
+            selectedSerials.clear();
+            getFilteredAdminLogs().forEach(r => {
+                const unreviewed = !String(r.reviewStatus || "").trim();
+                const hasExitTime = Boolean(String(r.exitTime || "").trim());
+                // 僅自動勾選「未呈核 且 已填妥離開時間」之完整紀錄
+                if (unreviewed && hasExitTime) {
+                    selectedSerials.add(r.serialNo);
+                }
+            });
+        }
+
+        function updateSelectionMeta(visibleList) {
+            let printSeq = 0;
+            const rows = document.querySelectorAll("#admin-tbody tr[data-serial]");
+            rows.forEach(tr => {
+                const serial = tr.getAttribute("data-serial");
+                const checked = selectedSerials.has(serial);
+                tr.classList.toggle("unselected-for-print", !checked);
+                const seqCell = tr.querySelector(".js-seq-cell");
+                if (seqCell) {
+                    seqCell.textContent = checked ? (++printSeq) : "—";
+                }
+            });
+
+            const selectedInView = visibleList.filter(r => selectedSerials.has(r.serialNo)).length;
+            document.getElementById("selected-count-hint").textContent = `已勾選 ${selectedInView} 筆準備列印`;
+            document.getElementById("report-count-label").textContent = `本次列印：共 ${selectedInView} 筆`;
+            selectAllAdmin.checked = visibleList.length > 0 && selectedInView === visibleList.length;
+        }
+
         function renderAdminLogs() {
-            document.getElementById("report-count-label").textContent = `紀錄總計：共 ${adminLogs.length} 筆`;
+            const list = getFilteredAdminLogs();
             const tbody = document.getElementById("admin-tbody");
-            if (adminLogs.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;">目前尚無進出紀錄</td></tr>';
+            if (list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:#64748b;">目前篩選條件下無紀錄（若已全數呈核，可切換上方「呈核狀態」查看歷史清冊）</td></tr>';
+                document.getElementById("selected-count-hint").textContent = "已勾選 0 筆準備列印";
+                document.getElementById("report-count-label").textContent = "本次列印：共 0 筆";
+                selectAllAdmin.checked = false;
                 return;
             }
 
-            tbody.innerHTML = adminLogs.map((r, idx) => {
+            tbody.innerHTML = list.map((r) => {
                 const safeUrl = String(r.pdfUrl || "").startsWith("https://") ? escapeHtmlClient(r.pdfUrl) : "#";
+                const isChecked = selectedSerials.has(r.serialNo);
+                const revText = String(r.reviewStatus || "").trim();
+                const statusBadge = revText
+                    ? `<span class="badge-reviewed">${escapeHtmlClient(revText)}</span>`
+                    : `<span class="badge-pending">未呈核</span>`;
+
                 return `
-          <tr>
-            <td style="text-align:center;">${idx + 1}</td>
+          <tr data-serial="${escapeHtmlClient(r.serialNo)}" class="${isChecked ? "" : "unselected-for-print"}">
+            <td class="no-print" style="text-align:center;">
+              <input type="checkbox" class="row-check js-row-check" value="${escapeHtmlClient(r.serialNo)}" ${isChecked ? "checked" : ""} />
+            </td>
+            <td class="js-seq-cell" style="text-align:center;"></td>
             <td><code>${escapeHtmlClient(r.serialNo)}</code></td>
             <td>${escapeHtmlClient(r.visitDate || "")}</td>
             <td>${escapeHtmlClient(r.entryTime || "")}</td>
@@ -359,6 +501,7 @@
             <td><strong>${escapeHtmlClient(r.visitorName || "")}</strong></td>
             <td>${escapeHtmlClient(r.reason || "")}</td>
             <td style="text-align:center;">${escapeHtmlClient(r.equipmentAction || "無")}</td>
+            <td class="no-print" style="text-align:center;">${statusBadge}</td>
             <td style="text-align:center;">
               <a class="no-print" href="${safeUrl}" target="_blank" rel="noopener noreferrer">檢視PDF</a>
               <span class="print-only-inline">✓</span>
@@ -366,7 +509,33 @@
           </tr>
         `;
             }).join("");
+
+            tbody.querySelectorAll(".js-row-check").forEach(cb => {
+                cb.addEventListener("change", () => {
+                    if (cb.checked) selectedSerials.add(cb.value);
+                    else selectedSerials.delete(cb.value);
+                    updateSelectionMeta(list);
+                });
+            });
+
+            updateSelectionMeta(list);
         }
+
+        [adminReviewFilter, adminDateFrom, adminDateTo].forEach(el => {
+            el.addEventListener("change", () => {
+                applyDefaultSelection();
+                renderAdminLogs();
+            });
+        });
+
+        selectAllAdmin.addEventListener("change", () => {
+            const list = getFilteredAdminLogs();
+            list.forEach(r => {
+                if (selectAllAdmin.checked) selectedSerials.add(r.serialNo);
+                else selectedSerials.delete(r.serialNo);
+            });
+            renderAdminLogs();
+        });
 
         async function saveExitTime(serialNo, btn) {
             const input = btn.parentElement.querySelector('input[type="time"]');
@@ -384,8 +553,14 @@
                     serialNo: serialNo,
                     exitTime: exitTime
                 });
-                btn.textContent = "已儲存";
-                setTimeout(() => { btn.textContent = "儲存"; btn.disabled = false; }, 1200);
+                const target = adminLogs.find(item => item.serialNo === serialNo);
+                if (target) {
+                    target.exitTime = exitTime;
+                    if (!String(target.reviewStatus || "").trim()) {
+                        selectedSerials.add(serialNo); // 補填完離開時間自動幫組長打勾納入待印清單
+                    }
+                }
+                renderAdminLogs();
                 await loadPublicLogs();
             } catch (err) {
                 alert("補填失敗：" + err.message);
@@ -394,23 +569,71 @@
             }
         }
 
-        document.getElementById("print-btn").addEventListener("click", () => window.print());
+        function getSelectedVisibleLogs() {
+            return getFilteredAdminLogs().filter(r => selectedSerials.has(r.serialNo));
+        }
+
+        document.getElementById("print-btn").addEventListener("click", () => {
+            if (getSelectedVisibleLogs().length === 0) {
+                alert("請先勾選至少 1 筆要列印的紀錄！");
+                return;
+            }
+            window.print();
+        });
+
+        async function batchUpdateReviewStatus(markState) {
+            const chosen = getSelectedVisibleLogs();
+            if (chosen.length === 0) {
+                alert("請先勾選要變更狀態的紀錄！");
+                return;
+            }
+            const actionLabel = markState === "clear" ? "取消呈核註記" : "註記為已呈核";
+            if (!confirm(`確定要將勾選的 ${chosen.length} 筆紀錄「${actionLabel}」嗎？`)) return;
+
+            const btn = document.getElementById(markState === "clear" ? "unmark-reviewed-btn" : "mark-reviewed-btn");
+            const oldText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "處理中...";
+            try {
+                await callGasApi({
+                    action: "mark_reviewed",
+                    passcode: currentPasscode,
+                    formType: "access_log",
+                    serialNos: chosen.map(r => r.serialNo),
+                    markState: markState
+                });
+                await fetchAdminLogs(currentPasscode, true);
+            } catch (err) {
+                alert("更新失敗：" + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = oldText;
+            }
+        }
+
+        document.getElementById("mark-reviewed-btn").addEventListener("click", () => batchUpdateReviewStatus("mark"));
+        document.getElementById("unmark-reviewed-btn").addEventListener("click", () => batchUpdateReviewStatus("clear"));
 
         document.getElementById("export-csv-btn").addEventListener("click", () => {
+            const list = getSelectedVisibleLogs();
+            if (list.length === 0) {
+                alert("請先勾選要匯出的紀錄！");
+                return;
+            }
             const headers = [
                 "序號", "流水號", "進出日期", "進入時間", "離開時間", "事由",
                 "進出人員單位", "進出人員姓名", "陪同人員單位", "陪同人員姓名",
-                "設備新增/下架", "攜入媒體", "媒體補充說明", "PDF歸檔連結"
+                "設備新增/下架", "攜入媒體", "媒體補充說明", "呈核狀態", "PDF歸檔連結"
             ];
             const esc = (v) => {
                 let s = String(v || "").replace(/"/g, '""');
                 if (/^[=+\-@]/.test(s)) s = "'" + s;
                 return `"${s}"`;
             };
-            const rows = adminLogs.map((r, i) => [
+            const rows = list.map((r, i) => [
                 i + 1, r.serialNo, r.visitDate, r.entryTime, r.exitTime, r.reason,
                 r.visitorUnit, r.visitorName, r.escortUnit, r.escortName,
-                r.equipmentAction, r.media, r.mediaNote, r.pdfUrl
+                r.equipmentAction, r.media, r.mediaNote, r.reviewStatus || "未呈核", r.pdfUrl
             ].map(esc).join(","));
             const csv = "\uFEFF" + [headers.map(esc).join(","), ...rows].join("\r\n");
             const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
