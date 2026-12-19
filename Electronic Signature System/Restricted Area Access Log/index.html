@@ -337,6 +337,31 @@
         const visitorPad = initPad("visitor-signature-pad", "clear-visitor-sig");
         const escortPad = initPad("escort-signature-pad", "clear-escort-sig");
 
+        function openSubmitSuccessModal(res) {
+            const old = document.getElementById("access-success-modal");
+            if (old) old.remove();
+
+            const overlay = document.createElement("div");
+            overlay.id = "access-success-modal";
+            overlay.className = "modal-overlay";
+            overlay.innerHTML = `
+        <div class="modal-box" role="dialog" aria-modal="true" style="max-width:420px;text-align:center;">
+          <h2 class="modal-title">進出登記已完成</h2>
+          <p style="margin:10px 0 16px;color:var(--muted);line-height:1.6;">
+            簽署流水號：<strong>${escapeHtmlClient(res.serialNo || "")}</strong><br>
+            已歸檔至學校 Google Workspace 雲端硬碟。
+          </p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <a class="btn btn-primary" style="width:auto;text-decoration:none;" href="../index.html">返回電子簽名系統</a>
+            <button type="button" class="btn btn-outline" style="width:auto;" id="close-access-success">留在登記頁</button>
+          </div>
+        </div>
+      `;
+            document.body.appendChild(overlay);
+            document.getElementById("close-access-success").addEventListener("click", () => overlay.remove());
+            overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+        }
+
         const form = document.getElementById("access-log-form");
         const submitBtn = document.getElementById("submit-btn");
         const statusBox = document.getElementById("status-box");
@@ -378,6 +403,7 @@
                 visitDateInput.value = new Date().toISOString().slice(0, 10);
                 visitorPad.clear();
                 escortPad.clear();
+                openSubmitSuccessModal(res);
             } catch (err) {
                 statusBox.className = "status-banner error";
                 statusBox.textContent = "送出失敗：" + err.message;
