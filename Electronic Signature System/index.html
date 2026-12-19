@@ -197,6 +197,20 @@
             </div>
           </div>
         </div>
+        <!-- 卡片 3：管制區域人員進出登記表 -->
+        <div class="system-card">
+          <div>
+            <h2>管制區域人員進出登記表</h2>
+            <p>Restricted Area Access Log<br>適用對象：機房／管制區進出人員與陪同人員雙簽名、設備新增下架與攜入媒體登記。</p>
+          </div>
+
+          <div>
+            <div class="card-actions">
+              <a class="portal-cta" href="./Restricted%20Area%20Access%20Log/index.html">前往填寫與簽署 →</a>
+              <button type="button" class="btn btn-outline" onclick="openQrModal('access_log')">顯示 QR Code</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="footer-note">
@@ -211,12 +225,14 @@
   <script>
     const FORM_URLS = {
       confidentiality: new URL("./Information%20Security%20Confidentiality%20Agreement/index.html", window.location.href).href,
-      parent: new URL("./Google%20Workspace%20for%20Education%20Parent%20Consent%20Form/index.html", window.location.href).href
+      parent: new URL("./Google%20Workspace%20for%20Education%20Parent%20Consent%20Form/index.html", window.location.href).href,
+      access_log: new URL("./Restricted%20Area%20Access%20Log/index.html", window.location.href).href
     };
 
     const FORM_TITLES = {
       confidentiality: "資安保密切結書 簽署 QR Code",
-      parent: "Google 教育版家長同意書 簽署 QR Code"
+      parent: "Google 教育版家長同意書 簽署 QR Code",
+      access_log: "管制區域人員進出登記表 簽署 QR Code"
     };
 
     function closeQrModal() {
