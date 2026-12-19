@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>管制區域人員進出登記表｜查詢、補填離開時間與審核報表</title>
+    <link rel="stylesheet" href="../assets/style.css" />
+    <style>
+        .container {
+            max-width: 1160px;
+        }
+
+        .access-report-sheet {
+            width: 100%;
+            box-sizing: border-box;
+            overflow-x: auto;
+            padding: 20px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: #ffffff;
+        }
+
+        .access-report-sheet .data-table {
+            width: 100%;
+            min-width: 1040px;
+            table-layout: fixed;
+            border-collapse: collapse;
+            font-size: 0.82rem;
+        }
+
+        .access-report-sheet .data-table th,
+        .access-report-sheet .data-table td {
+            padding: 8px 6px;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            vertical-align: middle;
+        }
+
+        .exit-inline-group {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: nowrap;
+        }
+
+        .exit-inline-group input[type="time"] {
+            width: 102px;
+            padding: 4px 6px;
+            font-size: 0.78rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+
+        .exit-inline-group .btn {
+            width: auto;
+            padding: 4px 8px;
+            font-size: 0.76rem;
+            margin: 0;
+        }
+
+        .ciso-signoff-table {
+            width: 100%;
+            min-width: 1040px;
+            table-layout: fixed;
+            border-collapse: collapse;
+            margin-top: 16px;
+        }
+
+        .ciso-signoff-table th,
+        .ciso-signoff-table td {
+            border: 1px solid #cbd5e1;
+            padding: 8px 10px;
+            box-sizing: border-box;
+        }
+
+        .ciso-signoff-table tbody td {
+            height: 76px;
+            vertical-align: bottom;
+            text-align: center;
+        }
+
+        .badge-pending {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            background: #fef3c7;
+            color: #92400e;
+            font-weight: 600;
+        }
+
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 10mm;
+            }
+
+            .container {
+                max-width: none;
+                padding: 0;
+            }
+
+            .access-report-sheet {
+                border: none;
+                padding: 0;
+                overflow: visible;
+            }
+
+            .access-report-sheet .data-table,
+            .ciso-signoff-table {
+                min-width: 0;
+                width: 100%;
+                font-size: 8.5pt;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="top-nav-row no-print">
+                <a class="back-link" style="margin-bottom:0;" href="../index.html">← 返回電子簽名系統首頁</a>
+                <button type="button" id="refresh-btn" class="btn btn-outline">重新整理紀錄</button>
+            </div>
+
+            <div class="no-print">
+                <span class="header-badge"><span class="js-school-name">本校</span> 管制區進出管理</span>
+                <h1>管制區域人員進出登記紀錄查詢</h1>
+                <div class="subtitle">公開查詢顯示去識別化遮罩姓名；驗證管理通行碼後可補填「離開時間」、檢視 PDF 與產製三欄核章報表。</div>
+
+                <div class="filter-bar">
+                    <input type="date" id="filter-date" />
+                    <select id="filter-exit-status">
+                        <option value="">全部狀態</option>
+                        <option value="pending">待補填離開時間</option>
+                        <option value="completed">已完成離開登記</option>
+                    </select>
+                    <input type="text" id="filter-keyword" placeholder="搜尋單位、遮罩姓名、事由或流水號末五碼..." />
+                </div>
+
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>進出日期</th>
+                                <th>進入時間</th>
+                                <th>離開時間</th>
+                                <th>單位</th>
+                                <th>姓名（遮罩）</th>
+                                <th>事由</th>
+                                <th>設備</th>
+                                <th>流水號末五碼</th>
+                            </tr>
+                        </thead>
+                        <tbody id="public-tbody">
+                            <tr>
+                                <td colspan="8" style="text-align:center;color:#64748b;">正在連線讀取進出紀錄...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="admin-box">
+                <div class="no-print">
+                    <h2>🔐 資訊組專用：補填離開時間 ＆ 呈送資安長審核報表</h2>
+                    <p class="subtitle">輸入管理通行碼（<code>ADMIN_PASSCODE</code>）解鎖完整紀錄，可直接於列內補填離開時間、匯出 CSV 或列印 A4 報表。</p>
+
+                    <form id="unlock-form" class="filter-bar">
+                        <input type="password" id="admin-passcode" placeholder="請輸入資訊組管理通行碼" autocomplete="off" />
+                        <button type="submit" id="unlock-btn" class="btn btn-primary">驗證並載入管理報表</button>
+                    </form>
+                    <div id="admin-status" class="status-banner"></div>
+                </div>
+
+                <div id="admin-workspace" style="display:none;">
+                    <div class="action-toolbar no-print">
+                        <button type="button" id="print-btn" class="btn btn-primary">🖨️ 列印 ／ 另存 PDF 呈送審核</button>
+                        <button type="button" id="export-csv-btn" class="btn btn-secondary">📥 下載 Excel (CSV)
+                            清冊</button>
+                    </div>
+
+                    <div class="access-report-sheet">
+                        <div class="audit-title"><span class="js-school-name">本校</span> 管制區域人員進出登記清冊</div>
+                        <div class="audit-meta-row">
+                            <span id="report-count-label">紀錄總計：0 筆</span>
+                            <span id="report-time-label">製表時間：--</span>
+                        </div>
+
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:46px;">序號</th>
+                                    <th style="width:118px;">流水號</th>
+                                    <th style="width:98px;">進出日期</th>
+                                    <th style="width:74px;">進入</th>
+                                    <th style="width:168px;">離開時間／補填</th>
+                                    <th style="width:115px;">單位</th>
+                                    <th style="width:82px;">姓名</th>
+                                    <th style="width:140px;">事由</th>
+                                    <th style="width:62px;">設備</th>
+                                    <th style="width:69px;">原件</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-tbody"></tbody>
+                        </table>
+
+                        <div style="font-size:0.8rem;color:#475569;margin-top:10px;">
+                            ※ 備註：本清冊由本校電子簽名系統自動產製，每筆進出紀錄皆對應歸檔於學校 Google Workspace 管制區專用資料夾之雙簽名 PDF 原件。
+                        </div>
+
+                        <table class="ciso-signoff-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:33.33%;">承辦人（資訊組）</th>
+                                    <th style="width:33.33%;">單位主管</th>
+                                    <th style="width:33.34%;">校長／資安長</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="../assets/signature.js"></script>
+    <script>
+        let publicLogs = [];
+        let adminLogs = [];
+        let currentPasscode = "";
+
+        const publicTbody = document.getElementById("public-tbody");
+        const filterDate = document.getElementById("filter-date");
+        const filterExitStatus = document.getElementById("filter-exit-status");
+        const filterKeyword = document.getElementById("filter-keyword");
+
+        async function loadPublicLogs() {
+            publicTbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;">正在同步進出紀錄...</td></tr>';
+            try {
+                const res = await callGasApi({ action: "access_log_list" });
+                publicLogs = res.records || [];
+                renderPublicLogs();
+            } catch (err) {
+                publicTbody.innerHTML = `<tr><td colspan="8" style="color:#991b1b;text-align:center;">讀取失敗：${escapeHtmlClient(err.message)}</td></tr>`;
+            }
+        }
+
+        function renderPublicLogs() {
+            const d = filterDate.value;
+            const st = filterExitStatus.value;
+            const kw = filterKeyword.value.trim().toLowerCase();
+
+            const filtered = publicLogs.filter(r => {
+                if (d && r.visitDate !== d) return false;
+                const hasExit = Boolean(String(r.exitTime || "").trim());
+                if (st === "pending" && hasExit) return false;
+                if (st === "completed" && !hasExit) return false;
+                if (kw) {
+                    const hay = `${r.visitorUnit} ${r.maskedName} ${r.reason} ${r.serialTail}`.toLowerCase();
+                    if (!hay.includes(kw)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                publicTbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;">目前尚無符合條件的進出紀錄</td></tr>';
+                return;
+            }
+
+            publicTbody.innerHTML = filtered.map(r => `
+        <tr>
+          <td>${escapeHtmlClient(r.visitDate || "—")}</td>
+          <td>${escapeHtmlClient(r.entryTime || "—")}</td>
+          <td>${r.exitTime ? escapeHtmlClient(r.exitTime) : '<span class="badge-pending">待補填</span>'}</td>
+          <td>${escapeHtmlClient(r.visitorUnit || "—")}</td>
+          <td><strong>${escapeHtmlClient(r.maskedName)}</strong></td>
+          <td>${escapeHtmlClient(r.reason || "—")}</td>
+          <td>${escapeHtmlClient(r.equipmentAction || "無")}</td>
+          <td><code>...${escapeHtmlClient(r.serialTail)}</code></td>
+        </tr>
+      `).join("");
+        }
+
+        [filterDate, filterExitStatus, filterKeyword].forEach(el => {
+            el.addEventListener("input", renderPublicLogs);
+            el.addEventListener("change", renderPublicLogs);
+        });
+        document.getElementById("refresh-btn").addEventListener("click", loadPublicLogs);
+
+        const unlockForm = document.getElementById("unlock-form");
+        const unlockBtn = document.getElementById("unlock-btn");
+        const passcodeInput = document.getElementById("admin-passcode");
+        const adminStatus = document.getElementById("admin-status");
+        const adminWorkspace = document.getElementById("admin-workspace");
+
+        unlockForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const code = passcodeInput.value.trim();
+            adminStatus.className = "status-banner";
+            if (!code) {
+                adminStatus.className = "status-banner error";
+                adminStatus.textContent = "請先輸入管理通行碼。";
+                return;
+            }
+            unlockBtn.disabled = true;
+            unlockBtn.textContent = "驗證與載入中...";
+            try {
+                const res = await callGasApi({ action: "access_log_admin", passcode: code });
+                currentPasscode = code;
+                adminLogs = res.records || [];
+                passcodeInput.value = "";
+                adminWorkspace.style.display = "block";
+                document.getElementById("report-time-label").textContent = `製表時間：${res.generatedAt || ""}`;
+                renderAdminLogs();
+            } catch (err) {
+                adminStatus.className = "status-banner error";
+                adminStatus.textContent = err.message;
+            } finally {
+                unlockBtn.disabled = false;
+                unlockBtn.textContent = "驗證並載入管理報表";
+            }
+        });
+
+        function renderAdminLogs() {
+            document.getElementById("report-count-label").textContent = `紀錄總計：共 ${adminLogs.length} 筆`;
+            const tbody = document.getElementById("admin-tbody");
+            if (adminLogs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;">目前尚無進出紀錄</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = adminLogs.map((r, idx) => {
+                const safeUrl = String(r.pdfUrl || "").startsWith("https://") ? escapeHtmlClient(r.pdfUrl) : "#";
+                return `
+          <tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td><code>${escapeHtmlClient(r.serialNo)}</code></td>
+            <td>${escapeHtmlClient(r.visitDate || "")}</td>
+            <td>${escapeHtmlClient(r.entryTime || "")}</td>
+            <td>
+              <div class="exit-inline-group no-print">
+                <input type="time" value="${escapeHtmlClient(r.exitTime || "")}" data-serial="${escapeHtmlClient(r.serialNo)}" />
+                <button type="button" class="btn btn-outline" onclick="saveExitTime('${escapeHtmlClient(r.serialNo)}', this)">儲存</button>
+              </div>
+              <span class="print-only-inline">${escapeHtmlClient(r.exitTime || "待補登")}</span>
+            </td>
+            <td>${escapeHtmlClient(r.visitorUnit || "")}</td>
+            <td><strong>${escapeHtmlClient(r.visitorName || "")}</strong></td>
+            <td>${escapeHtmlClient(r.reason || "")}</td>
+            <td style="text-align:center;">${escapeHtmlClient(r.equipmentAction || "無")}</td>
+            <td style="text-align:center;">
+              <a class="no-print" href="${safeUrl}" target="_blank" rel="noopener noreferrer">檢視PDF</a>
+              <span class="print-only-inline">✓</span>
+            </td>
+          </tr>
+        `;
+            }).join("");
+        }
+
+        async function saveExitTime(serialNo, btn) {
+            const input = btn.parentElement.querySelector('input[type="time"]');
+            const exitTime = input.value;
+            if (!exitTime) {
+                alert("請先選擇離開時間。");
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = "存檔中";
+            try {
+                await callGasApi({
+                    action: "update_exit_time",
+                    passcode: currentPasscode,
+                    serialNo: serialNo,
+                    exitTime: exitTime
+                });
+                btn.textContent = "已儲存";
+                setTimeout(() => { btn.textContent = "儲存"; btn.disabled = false; }, 1200);
+                await loadPublicLogs();
+            } catch (err) {
+                alert("補填失敗：" + err.message);
+                btn.textContent = "儲存";
+                btn.disabled = false;
+            }
+        }
+
+        document.getElementById("print-btn").addEventListener("click", () => window.print());
+
+        document.getElementById("export-csv-btn").addEventListener("click", () => {
+            const headers = [
+                "序號", "流水號", "進出日期", "進入時間", "離開時間", "事由",
+                "進出人員單位", "進出人員姓名", "陪同人員單位", "陪同人員姓名",
+                "設備新增/下架", "攜入媒體", "媒體補充說明", "PDF歸檔連結"
+            ];
+            const esc = (v) => {
+                let s = String(v || "").replace(/"/g, '""');
+                if (/^[=+\-@]/.test(s)) s = "'" + s;
+                return `"${s}"`;
+            };
+            const rows = adminLogs.map((r, i) => [
+                i + 1, r.serialNo, r.visitDate, r.entryTime, r.exitTime, r.reason,
+                r.visitorUnit, r.visitorName, r.escortUnit, r.escortName,
+                r.equipmentAction, r.media, r.mediaNote, r.pdfUrl
+            ].map(esc).join(","));
+            const csv = "\uFEFF" + [headers.map(esc).join(","), ...rows].join("\r\n");
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `管制區進出登記清冊_${new Date().toISOString().slice(0, 10).replace(/-/g, "")}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+
+        document.addEventListener("DOMContentLoaded", loadPublicLogs);
+    </script>
+</body>
+
+</html>
