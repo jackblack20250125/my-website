@@ -182,22 +182,7 @@
           </div>
         </div>
 
-        <!-- 卡片 2：Google 教育版帳號家長同意書 -->
-        <div class="system-card">
-          <div>
-            <h2>Google 教育版帳號家長同意書</h2>
-            <p>Google Workspace for Education Parent Consent Form<br>適用對象：本校學生家長／法定代理人線上簽署授權。</p>
-          </div>
-
-          <div>
-            <div class="card-actions">
-              <a class="portal-cta"
-                href="./Google%20Workspace%20for%20Education%20Parent%20Consent%20Form/index.html">前往填寫與簽署 →</a>
-              <button type="button" class="btn btn-outline" onclick="openQrModal('parent')">顯示 QR Code</button>
-            </div>
-          </div>
-        </div>
-        <!-- 卡片 3：管制區域人員進出登記表 -->
+        <!-- 卡片 2（原卡片 3）：管制區域人員進出登記表 -->
         <div class="system-card">
           <div>
             <h2>管制區域人員進出登記表</h2>
@@ -211,6 +196,22 @@
             </div>
             <div class="card-sub-links">
               <a class="nav-pill" href="./Restricted%20Area%20Access%20Log/report.html">📊 進出紀錄查詢 ／ 補填離開時間與報表 →</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- 卡片 3（原卡片 2）：Google 教育版帳號家長同意書 -->
+        <div class="system-card">
+          <div>
+            <h2>Google 教育版帳號家長同意書</h2>
+            <p>Google Workspace for Education Parent Consent Form<br>適用對象：本校學生家長／法定代理人線上簽署授權。</p>
+          </div>
+
+          <div>
+            <div class="card-actions">
+              <a class="portal-cta"
+                href="./Google%20Workspace%20for%20Education%20Parent%20Consent%20Form/index.html">前往填寫與簽署 →</a>
+              <button type="button" class="btn btn-outline" onclick="openQrModal('parent')">顯示 QR Code</button>
             </div>
           </div>
         </div>
@@ -228,14 +229,14 @@
   <script>
     const FORM_URLS = {
       confidentiality: new URL("./Information%20Security%20Confidentiality%20Agreement/index.html", window.location.href).href,
-      parent: new URL("./Google%20Workspace%20for%20Education%20Parent%20Consent%20Form/index.html", window.location.href).href,
-      access_log: new URL("./Restricted%20Area%20Access%20Log/index.html", window.location.href).href
+      access_log: new URL("./Restricted%20Area%20Access%20Log/index.html", window.location.href).href,
+      parent: new URL("./Google%20Workspace%20for%20Education%20Parent%20Consent%20Form/index.html", window.location.href).href
     };
 
     const FORM_TITLES = {
       confidentiality: "資安保密切結書 簽署 QR Code",
-      parent: "Google 教育版家長同意書 簽署 QR Code",
-      access_log: "管制區域人員進出登記表 簽署 QR Code"
+      access_log: "管制區域人員進出登記表 簽署 QR Code",
+      parent: "Google 教育版家長同意書 簽署 QR Code"
     };
 
     function closeQrModal() {
