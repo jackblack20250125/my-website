@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="../assets/style.css" />
   <style>
     .container {
-      max-width: 1160px;
+      max-width: 1200px;
     }
 
     .audit-report-sheet {
@@ -23,7 +23,7 @@
 
     .audit-report-sheet .data-table {
       width: 100%;
-      min-width: 960px;
+      min-width: 1020px;
       table-layout: fixed;
       border-collapse: collapse;
       font-size: 0.82rem;
@@ -37,66 +37,116 @@
       vertical-align: middle;
     }
 
-    .audit-report-sheet .data-table th:nth-child(1),
-    .audit-report-sheet .data-table td:nth-child(1) {
-      width: 46px;
+    .col-check {
+      width: 38px;
       text-align: center;
     }
 
-    .audit-report-sheet .data-table th:nth-child(2),
-    .audit-report-sheet .data-table td:nth-child(2) {
-      width: 126px;
+    .col-seq {
+      width: 44px;
+      text-align: center;
+    }
+
+    .col-serial {
+      width: 124px;
       white-space: nowrap;
     }
 
-    .audit-report-sheet .data-table th:nth-child(3),
-    .audit-report-sheet .data-table td:nth-child(3) {
-      width: 132px;
+    .col-time {
+      width: 130px;
       white-space: nowrap;
     }
 
-    .audit-report-sheet .data-table th:nth-child(4),
-    .audit-report-sheet .data-table td:nth-child(4) {
-      width: 108px;
+    .col-role {
+      width: 104px;
     }
 
-    .audit-report-sheet .data-table th:nth-child(5),
-    .audit-report-sheet .data-table td:nth-child(5) {
-      width: 84px;
+    .col-name {
+      width: 82px;
     }
 
-    .audit-report-sheet .data-table th:nth-child(6),
-    .audit-report-sheet .data-table td:nth-child(6) {
-      width: 110px;
+    .col-vendor {
+      width: 106px;
     }
 
-    .audit-report-sheet .data-table th:nth-child(7),
-    .audit-report-sheet .data-table td:nth-child(7) {
-      width: 126px;
+    .col-reason {
+      width: 122px;
     }
 
-    .audit-report-sheet .data-table th:nth-child(8),
-    .audit-report-sheet .data-table td:nth-child(8) {
-      width: 92px;
+    .col-phone {
+      width: 88px;
       white-space: nowrap;
     }
 
-    .audit-report-sheet .data-table th:nth-child(9),
-    .audit-report-sheet .data-table td:nth-child(9) {
-      width: 84px;
-      white-space: nowrap;
+    .col-status {
+      width: 96px;
+      text-align: center;
     }
 
-    .audit-report-sheet .data-table th:nth-child(10),
-    .audit-report-sheet .data-table td:nth-child(10) {
-      width: 72px;
+    .col-pdf {
+      width: 68px;
       white-space: nowrap;
       text-align: center;
+    }
+
+    .row-check {
+      width: 17px;
+      height: 17px;
+      cursor: pointer;
+    }
+
+    .badge-reviewed {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      background: #dcfce7;
+      color: #166534;
+      font-weight: 600;
+    }
+
+    .badge-unreviewed {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      background: #fef3c7;
+      color: #92400e;
+      font-weight: 600;
+    }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .toolbar-row select,
+    .toolbar-row input[type="date"] {
+      width: auto;
+      padding: 8px 10px;
+      font-size: 0.86rem;
+    }
+
+    .toolbar-row .btn {
+      width: auto;
+      padding: 8px 14px;
+      font-size: 0.86rem;
+      margin: 0;
+    }
+
+    .selection-hint {
+      font-size: 0.84rem;
+      color: var(--primary);
+      font-weight: 700;
+      margin-left: auto;
     }
 
     .ciso-signoff-table {
       width: 100%;
-      min-width: 960px;
+      min-width: 1020px;
       table-layout: fixed;
       border-collapse: collapse;
       margin-top: 16px;
@@ -138,6 +188,10 @@
         width: 100%;
         font-size: 9pt;
       }
+
+      tr.unselected-for-print {
+        display: none !important;
+      }
     }
   </style>
 </head>
@@ -145,13 +199,12 @@
 <body>
   <div class="container">
     <div class="card">
-      <!-- 頂部導覽列（列印審核報表時自動隱藏） -->
       <div class="top-nav-row no-print">
         <a class="back-link" style="margin-bottom:0;" href="../index.html">← 返回電子簽名系統首頁</a>
         <button type="button" id="refresh-btn" class="btn btn-outline">重新整理進度</button>
       </div>
 
-      <!-- 第一區：公開去識別化進度看板（列印審核報表時自動隱藏） -->
+      <!-- 第一區：公開去識別化進度看板 -->
       <div class="no-print">
         <span class="header-badge"><span class="js-school-name">本校</span> 資安切結簽署進度看板</span>
         <h1>資安保密切結書 簽署進度查詢</h1>
@@ -199,7 +252,7 @@
       <div class="admin-box">
         <div class="no-print">
           <h2>🔐 資訊組專用：稽核清冊下載 ＆ 呈送資安長審核報表</h2>
-          <p class="subtitle">請輸入後端設定的管理通行碼（<code>ADMIN_PASSCODE</code>）解鎖完整名冊，即可列印紙本或另存 A4 PDF 呈送核章。</p>
+          <p class="subtitle">預設自動篩選並勾選「尚未呈核」紀錄；列印核章後可一鍵註記「已呈核」，下次即不會重複印出。</p>
 
           <form id="unlock-form" class="filter-bar">
             <input type="password" id="admin-passcode" placeholder="請輸入資訊組管理通行碼" autocomplete="off" />
@@ -208,17 +261,33 @@
           <div id="admin-status" class="status-banner"></div>
         </div>
 
-        <!-- 驗證成功後顯示的操作列與正式呈核報表 -->
         <div id="audit-workspace" style="display:none;">
-          <div class="action-toolbar no-print">
-            <select id="audit-role-filter" style="max-width:250px;">
-              <option value="ALL">報表範圍：全部簽署人員</option>
-              <option value="校內及教學人員">報表範圍：僅校內及教學人員</option>
-              <option value="委外廠商">報表範圍：僅委外廠商</option>
-              <option value="其他（校內版本）">報表範圍：僅其他（校內版本）</option>
+          <div class="toolbar-row no-print">
+            <select id="audit-review-filter">
+              <option value="UNREVIEWED" selected>呈核狀態：僅顯示未呈核（預設）</option>
+              <option value="REVIEWED">呈核狀態：僅顯示已呈核</option>
+              <option value="ALL">呈核狀態：顯示全部</option>
             </select>
-            <button type="button" id="print-report-btn" class="btn btn-primary">🖨️ 列印 ／ 另存 PDF 呈送審核</button>
-            <button type="button" id="export-csv-btn" class="btn btn-secondary">📥 下載 Excel (CSV) 完整清冊</button>
+
+            <select id="audit-role-filter">
+              <option value="ALL">身分別：全部簽署人員</option>
+              <option value="校內及教學人員">身分別：僅校內及教學人員</option>
+              <option value="委外廠商">身分別：僅委外廠商</option>
+              <option value="其他（校內版本）">身分別：僅其他（校內版本）</option>
+            </select>
+
+            <input type="date" id="audit-date-from" title="起始日期" />
+            <span style="color:var(--muted);font-size:0.85rem;">至</span>
+            <input type="date" id="audit-date-to" title="結束日期" />
+
+            <span class="selection-hint" id="selected-count-hint">已勾選 0 筆準備列印</span>
+          </div>
+
+          <div class="toolbar-row no-print">
+            <button type="button" id="print-report-btn" class="btn btn-primary">🖨️ 列印勾選項目 ／ 另存 PDF</button>
+            <button type="button" id="mark-reviewed-btn" class="btn btn-secondary">✅ 將勾選項目註記為「已呈核」</button>
+            <button type="button" id="unmark-reviewed-btn" class="btn btn-outline">↩️ 取消呈核註記</button>
+            <button type="button" id="export-csv-btn" class="btn btn-outline">📥 匯出勾選項目 CSV</button>
           </div>
 
           <!-- A4 正式簽核報表本體 -->
@@ -226,23 +295,25 @@
             <div class="audit-title"><span class="js-school-name">本校</span> 資訊安全暨個人資料保密切結書 簽署稽核清冊</div>
             <div class="audit-meta-row">
               <span id="audit-scope-label">稽核範圍：全部簽署人員</span>
-              <span id="audit-count-label">簽署總計：0 份</span>
+              <span id="audit-count-label">本次列印：共 0 份</span>
               <span id="audit-time-label">製表時間：--</span>
             </div>
 
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>序號</th>
-                  <th>簽署流水號</th>
-                  <th>簽署時間</th>
-                  <th>身分別</th>
-                  <th>姓名</th>
-                  <th>廠商名稱</th>
-                  <th>合約或事由</th>
-                  <th>聯絡電話</th>
-                  <th>副本寄送</th>
-                  <th>簽章原件</th>
+                  <th class="col-check no-print"><input type="checkbox" id="select-all-audit" class="row-check"
+                      title="全選／取消全選" /></th>
+                  <th class="col-seq">序號</th>
+                  <th class="col-serial">簽署流水號</th>
+                  <th class="col-time">簽署時間</th>
+                  <th class="col-role">身分別</th>
+                  <th class="col-name">姓名</th>
+                  <th class="col-vendor">廠商名稱</th>
+                  <th class="col-reason">合約或事由</th>
+                  <th class="col-phone">聯絡電話</th>
+                  <th class="col-status no-print">呈核狀態</th>
+                  <th class="col-pdf">簽章原件</th>
                 </tr>
               </thead>
               <tbody id="audit-tbody"></tbody>
@@ -252,7 +323,6 @@
               ※ 備註：本清冊由本校電子簽名系統自動產製，每筆紀錄皆對應經時間戳記歸檔於學校 Google Workspace 資安專用資料夾之親筆電子簽名 PDF 原件，供資通安全稽核備查。
             </div>
 
-            <!-- 三欄式公文呈核簽章框（資安長即校長，不顯示「簽章與日期」字樣） -->
             <table class="ciso-signoff-table">
               <thead>
                 <tr>
@@ -280,6 +350,8 @@
   <script>
     let publicRecords = [];
     let fullAuditRecords = [];
+    let selectedSerials = new Set();
+    let currentPasscode = "";
     let reportGeneratedAt = "";
 
     const statsContainer = document.getElementById("stats-container");
@@ -306,19 +378,15 @@
           <div class="stat-value">${totalCount} <span style="font-size:0.85rem;font-weight:600;">份</span></div>
         </div>
       `;
-
       Object.keys(counts).forEach(cat => {
         const signed = counts[cat] || 0;
         const target = expected[cat] || 0;
-        let subInfo = "";
-        let barHtml = "";
-
+        let subInfo = "", barHtml = "";
         if (target > 0) {
           const pct = Math.min(100, Math.round((signed / target) * 100));
           subInfo = `<span style="font-size:0.82rem;color:#475569;"> / ${target} (${pct}%)</span>`;
           barHtml = `<div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%"></div></div>`;
         }
-
         html += `
           <div class="stat-card">
             <div class="stat-label">${escapeHtmlClient(cat)}</div>
@@ -327,14 +395,12 @@
           </div>
         `;
       });
-
       statsContainer.innerHTML = html;
     }
 
     function renderPublicTable() {
       const cat = catFilter.value;
       const kw = keywordInput.value.trim().toLowerCase();
-
       const filtered = publicRecords.filter(r => {
         if (cat && r.roleType !== cat) return false;
         if (kw) {
@@ -343,12 +409,10 @@
         }
         return true;
       });
-
       if (filtered.length === 0) {
         publicTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;">目前尚無符合篩選條件的簽署紀錄</td></tr>';
         return;
       }
-
       publicTbody.innerHTML = filtered.map(r => `
         <tr>
           <td>${escapeHtmlClient(r.signDate)}</td>
@@ -365,33 +429,35 @@
     keywordInput.addEventListener("input", renderPublicTable);
     document.getElementById("refresh-btn").addEventListener("click", loadPublicProgress);
 
-    // === 資訊組長解鎖與產製審核報表 ===
+    // === 管理報表與批次呈核註記 ===
     const unlockForm = document.getElementById("unlock-form");
     const unlockBtn = document.getElementById("unlock-btn");
     const passcodeInput = document.getElementById("admin-passcode");
     const adminStatus = document.getElementById("admin-status");
     const auditWorkspace = document.getElementById("audit-workspace");
+
+    const auditReviewFilter = document.getElementById("audit-review-filter");
     const auditRoleFilter = document.getElementById("audit-role-filter");
+    const auditDateFrom = document.getElementById("audit-date-from");
+    const auditDateTo = document.getElementById("audit-date-to");
+    const selectAllAudit = document.getElementById("select-all-audit");
 
     unlockForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const code = passcodeInput.value;
+      const code = passcodeInput.value.trim();
       adminStatus.className = "status-banner";
       if (!code) {
         adminStatus.className = "status-banner error";
         adminStatus.textContent = "請先輸入管理通行碼。";
         return;
       }
-
       unlockBtn.disabled = true;
       unlockBtn.textContent = "驗證與載入清冊中...";
       try {
-        const res = await callGasApi({ action: "admin_report", passcode: code });
-        fullAuditRecords = res.records || [];
-        reportGeneratedAt = res.generatedAt || "";
+        await fetchAdminRecords(code, true);
+        currentPasscode = code;
         passcodeInput.value = "";
         auditWorkspace.style.display = "block";
-        renderAuditReport();
       } catch (err) {
         adminStatus.className = "status-banner error";
         adminStatus.textContent = err.message;
@@ -401,69 +467,200 @@
       }
     });
 
+    async function fetchAdminRecords(code, autoSelectDefault) {
+      const res = await callGasApi({ action: "admin_report", passcode: code });
+      fullAuditRecords = res.records || [];
+      reportGeneratedAt = res.generatedAt || "";
+      if (autoSelectDefault) {
+        applyDefaultSelectionForCurrentFilter();
+      }
+      renderAuditReport();
+    }
+
     function getFilteredAuditRecords() {
+      const rev = auditReviewFilter.value;
       const role = auditRoleFilter.value;
-      if (role === "ALL") return fullAuditRecords;
-      return fullAuditRecords.filter(r => r.roleType === role);
+      const dFrom = auditDateFrom.value;
+      const dTo = auditDateTo.value;
+
+      return fullAuditRecords.filter(r => {
+        const isReviewed = Boolean(String(r.reviewStatus || "").trim());
+        if (rev === "UNREVIEWED" && isReviewed) return false;
+        if (rev === "REVIEWED" && !isReviewed) return false;
+        if (role !== "ALL" && r.roleType !== role) return false;
+        const signDate = String(r.timestamp || "").slice(0, 10);
+        if (dFrom && signDate < dFrom) return false;
+        if (dTo && signDate > dTo) return false;
+        return true;
+      });
+    }
+
+    function applyDefaultSelectionForCurrentFilter() {
+      selectedSerials.clear();
+      const visible = getFilteredAuditRecords();
+      visible.forEach(r => {
+        // 未呈核項目預設全勾；若在檢視已呈核清單則預設不勾，讓使用者自行挑要重印哪幾筆
+        if (!String(r.reviewStatus || "").trim()) {
+          selectedSerials.add(r.serialNo);
+        }
+      });
+    }
+
+    function updateSelectionMeta(visibleList) {
+      let printSeq = 0;
+      const rows = document.querySelectorAll("#audit-tbody tr[data-serial]");
+      rows.forEach(tr => {
+        const serial = tr.getAttribute("data-serial");
+        const checked = selectedSerials.has(serial);
+        tr.classList.toggle("unselected-for-print", !checked);
+        const seqCell = tr.querySelector(".js-seq-cell");
+        if (seqCell) {
+          seqCell.textContent = checked ? (++printSeq) : "—";
+        }
+      });
+
+      const selectedInView = visibleList.filter(r => selectedSerials.has(r.serialNo)).length;
+      document.getElementById("selected-count-hint").textContent = `已勾選 ${selectedInView} 筆準備列印`;
+      document.getElementById("audit-count-label").textContent = `本次列印：共 ${selectedInView} 份`;
+      selectAllAudit.checked = visibleList.length > 0 && selectedInView === visibleList.length;
     }
 
     function renderAuditReport() {
       const list = getFilteredAuditRecords();
-      const roleText = auditRoleFilter.options[auditRoleFilter.selectedIndex].text;
-      document.getElementById("audit-scope-label").textContent = roleText.replace("報表範圍：", "稽核範圍：");
-      document.getElementById("audit-count-label").textContent = `簽署總計：共 ${list.length} 份`;
+      const roleText = auditRoleFilter.options[auditRoleFilter.selectedIndex].text.replace("身分別：", "");
+      document.getElementById("audit-scope-label").textContent = `稽核範圍：${roleText}`;
       document.getElementById("audit-time-label").textContent = `製表時間：${reportGeneratedAt}`;
 
       const tbody = document.getElementById("audit-tbody");
       if (list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;">此篩選範圍目前無簽署紀錄</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:#64748b;">目前篩選條件下無紀錄（若已全數呈核，可切換上方「呈核狀態」查看歷史清冊）</td></tr>';
+        document.getElementById("selected-count-hint").textContent = "已勾選 0 筆準備列印";
+        document.getElementById("audit-count-label").textContent = "本次列印：共 0 份";
+        selectAllAudit.checked = false;
         return;
       }
 
-      tbody.innerHTML = list.map((r, idx) => {
+      tbody.innerHTML = list.map((r) => {
         const safeUrl = String(r.pdfUrl || "").startsWith("https://") ? escapeHtmlClient(r.pdfUrl) : "#";
+        const isChecked = selectedSerials.has(r.serialNo);
+        const revText = String(r.reviewStatus || "").trim();
+        const statusBadge = revText
+          ? `<span class="badge-reviewed">${escapeHtmlClient(revText)}</span>`
+          : `<span class="badge-unreviewed">未呈核</span>`;
+
         return `
-          <tr>
-            <td>${idx + 1}</td>
-            <td><code>${escapeHtmlClient(r.serialNo)}</code></td>
-            <td>${escapeHtmlClient(r.timestamp)}</td>
-            <td>${escapeHtmlClient(r.roleType)}</td>
-            <td><strong>${escapeHtmlClient(r.signerName)}</strong></td>
-            <td>${escapeHtmlClient(r.vendorName || "—")}</td>
-            <td>${escapeHtmlClient(r.projectName || "—")}</td>
-            <td>${escapeHtmlClient(r.phone || "—")}</td>
-            <td>${escapeHtmlClient(r.mailStatus)}</td>
-            <td>
+          <tr data-serial="${escapeHtmlClient(r.serialNo)}" class="${isChecked ? "" : "unselected-for-print"}">
+            <td class="col-check no-print">
+              <input type="checkbox" class="row-check js-row-check" value="${escapeHtmlClient(r.serialNo)}" ${isChecked ? "checked" : ""} />
+            </td>
+            <td class="col-seq js-seq-cell"></td>
+            <td class="col-serial"><code>${escapeHtmlClient(r.serialNo)}</code></td>
+            <td class="col-time">${escapeHtmlClient(r.timestamp)}</td>
+            <td class="col-role">${escapeHtmlClient(r.roleType)}</td>
+            <td class="col-name"><strong>${escapeHtmlClient(r.signerName)}</strong></td>
+            <td class="col-vendor">${escapeHtmlClient(r.vendorName || "—")}</td>
+            <td class="col-reason">${escapeHtmlClient(r.projectName || "—")}</td>
+            <td class="col-phone">${escapeHtmlClient(r.phone || "—")}</td>
+            <td class="col-status no-print">${statusBadge}</td>
+            <td class="col-pdf">
               <a class="no-print" href="${safeUrl}" target="_blank" rel="noopener noreferrer">檢視PDF</a>
               <span class="print-only-inline">✓ 已歸檔</span>
             </td>
           </tr>
         `;
       }).join("");
+
+      tbody.querySelectorAll(".js-row-check").forEach(cb => {
+        cb.addEventListener("change", () => {
+          if (cb.checked) selectedSerials.add(cb.value);
+          else selectedSerials.delete(cb.value);
+          updateSelectionMeta(list);
+        });
+      });
+
+      updateSelectionMeta(list);
     }
 
-    auditRoleFilter.addEventListener("change", renderAuditReport);
+    [auditReviewFilter, auditRoleFilter, auditDateFrom, auditDateTo].forEach(el => {
+      el.addEventListener("change", () => {
+        applyDefaultSelectionForCurrentFilter();
+        renderAuditReport();
+      });
+    });
+
+    selectAllAudit.addEventListener("change", () => {
+      const list = getFilteredAuditRecords();
+      list.forEach(r => {
+        if (selectAllAudit.checked) selectedSerials.add(r.serialNo);
+        else selectedSerials.delete(r.serialNo);
+      });
+      renderAuditReport();
+    });
+
+    function getSelectedVisibleRecords() {
+      return getFilteredAuditRecords().filter(r => selectedSerials.has(r.serialNo));
+    }
 
     document.getElementById("print-report-btn").addEventListener("click", () => {
+      const chosen = getSelectedVisibleRecords();
+      if (chosen.length === 0) {
+        alert("請先勾選至少 1 筆要列印的紀錄！");
+        return;
+      }
       window.print();
     });
 
+    async function batchUpdateReviewStatus(markState) {
+      const chosen = getSelectedVisibleRecords();
+      if (chosen.length === 0) {
+        alert("請先勾選要變更狀態的紀錄！");
+        return;
+      }
+      const actionLabel = markState === "clear" ? "取消呈核註記" : "註記為已呈核";
+      if (!confirm(`確定要將勾選的 ${chosen.length} 筆紀錄「${actionLabel}」嗎？`)) return;
+
+      const btn = document.getElementById(markState === "clear" ? "unmark-reviewed-btn" : "mark-reviewed-btn");
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "處理中...";
+      try {
+        await callGasApi({
+          action: "mark_reviewed",
+          passcode: currentPasscode,
+          formType: "confidentiality",
+          serialNos: chosen.map(r => r.serialNo),
+          markState: markState
+        });
+        await fetchAdminRecords(currentPasscode, true);
+      } catch (err) {
+        alert("更新失敗：" + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    }
+
+    document.getElementById("mark-reviewed-btn").addEventListener("click", () => batchUpdateReviewStatus("mark"));
+    document.getElementById("unmark-reviewed-btn").addEventListener("click", () => batchUpdateReviewStatus("clear"));
+
     document.getElementById("export-csv-btn").addEventListener("click", () => {
-      const list = getFilteredAuditRecords();
+      const list = getSelectedVisibleRecords();
+      if (list.length === 0) {
+        alert("請先勾選要匯出的紀錄！");
+        return;
+      }
       const headers = [
         "序號", "簽署流水號", "簽署時間", "身分別", "姓名",
-        "廠商名稱", "合約或事由", "聯絡電話", "Email", "副本寄送狀態", "雲端PDF連結"
+        "廠商名稱", "合約或事由", "聯絡電話", "Email", "副本寄送狀態", "呈核狀態", "雲端PDF連結"
       ];
-
       const escapeCsvCell = (val) => {
         let s = String(val || "").replace(/"/g, '""');
         if (/^[=+\-@]/.test(s)) s = "'" + s;
         return `"${s}"`;
       };
-
       const rows = list.map((r, i) => [
         i + 1, r.serialNo, r.timestamp, r.roleType, r.signerName,
-        r.vendorName, r.projectName, r.phone, r.email, r.mailStatus, r.pdfUrl
+        r.vendorName, r.projectName, r.phone, r.email, r.mailStatus, r.reviewStatus || "未呈核", r.pdfUrl
       ].map(escapeCsvCell).join(","));
 
       const csvContent = "\uFEFF" + [headers.map(escapeCsvCell).join(","), ...rows].join("\r\n");
