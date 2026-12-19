@@ -7,6 +7,21 @@
     <title>管制區域人員進出登記表｜線上簽署</title>
     <link rel="stylesheet" href="../assets/style.css" />
     <style>
+        .form-grid,
+        .form-group {
+            min-width: 0;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+            font-size: 16px;
+            min-height: 44px;
+        }
+
         .dual-sig-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -14,29 +29,79 @@
             margin-top: 14px;
         }
 
+        .sig-wrapper {
+            min-width: 0;
+        }
+
+        .sig-canvas-box {
+            position: relative;
+            width: 100%;
+            height: 190px;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+        }
+
+        .sig-canvas-box canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            cursor: crosshair;
+        }
+
         .check-group {
             display: flex;
-            flex-wrap: wrap;
-            gap: 12px 18px;
-            padding: 10px 12px;
+            flex-direction: column;
+            gap: 10px;
+            padding: 12px 14px;
             border: 1px solid var(--border);
             border-radius: 10px;
             background: #f8fafc;
-            font-size: 0.92rem;
+            font-size: 0.95rem;
         }
 
         .check-group label {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
             margin: 0;
             cursor: pointer;
             font-weight: 500;
+            line-height: 1.45;
+        }
+
+        .check-group input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            min-height: 18px;
+            margin-top: 2px;
+            flex: 0 0 auto;
         }
 
         @media (max-width: 720px) {
+            .container {
+                padding: 12px;
+            }
+
+            .card {
+                padding: 18px 14px;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+                gap: 12px;
+            }
+
             .dual-sig-grid {
                 grid-template-columns: 1fr;
+            }
+
+            .sig-canvas-box {
+                height: 210px;
             }
         }
     </style>
@@ -148,52 +213,124 @@
         function initPad(canvasId, clearBtnId) {
             const canvas = document.getElementById(canvasId);
             const ctx = canvas.getContext("2d");
-            let drawing = false, hasStroke = false;
+            let activePointerId = null;
+            let hasStroke = false;
+            let cssWidth = 0;
+            let cssHeight = 0;
 
-            function resize() {
-                const rect = canvas.getBoundingClientRect();
-                const dpr = window.devicePixelRatio || 1;
-                const snapshot = hasStroke ? canvas.toDataURL() : null;
-                canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-                canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                ctx.lineWidth = 2.4;
+            function applyStrokeStyle() {
+                ctx.lineWidth = 2.6;
                 ctx.lineCap = "round";
                 ctx.lineJoin = "round";
                 ctx.strokeStyle = "#0f172a";
-                if (snapshot) {
+            }
+
+            function resize() {
+                const rect = canvas.getBoundingClientRect();
+                const nextW = Math.max(1, Math.round(rect.width));
+                const nextH = Math.max(1, Math.round(rect.height));
+                if (nextW === cssWidth && nextH === cssHeight && canvas.width > 0) return;
+
+                const dpr = Math.min(window.devicePixelRatio || 1, 3);
+                let prevDataUrl = null;
+                if (hasStroke && canvas.width > 0 && canvas.height > 0) {
+                    prevDataUrl = canvas.toDataURL("image/png");
+                }
+
+                cssWidth = nextW;
+                cssHeight = nextH;
+                canvas.width = Math.round(cssWidth * dpr);
+                canvas.height = Math.round(cssHeight * dpr);
+
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                applyStrokeStyle();
+
+                if (prevDataUrl) {
                     const img = new Image();
-                    img.onload = () => ctx.drawImage(img, 0, 0, rect.width, rect.height);
-                    img.src = snapshot;
+                    img.onload = () => {
+                        ctx.save();
+                        ctx.setTransform(1, 0, 0, 1, 0, 0);
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        ctx.restore();
+                        applyStrokeStyle();
+                    };
+                    img.src = prevDataUrl;
                 }
             }
-            resize();
-            window.addEventListener("resize", resize);
 
-            const pos = (e) => {
-                const r = canvas.getBoundingClientRect();
-                const src = e.touches ? e.touches[0] : e;
-                return { x: src.clientX - r.left, y: src.clientY - r.top };
-            };
+            resize();
+            if (typeof ResizeObserver !== "undefined") {
+                const ro = new ResizeObserver(() => resize());
+                ro.observe(canvas.parentElement || canvas);
+            } else {
+                window.addEventListener("resize", resize);
+            }
+
+            function getPoint(e) {
+                const rect = canvas.getBoundingClientRect();
+                return {
+                    x: Math.max(0, Math.min(rect.width, e.clientX - rect.left)),
+                    y: Math.max(0, Math.min(rect.height, e.clientY - rect.top))
+                };
+            }
+
             canvas.addEventListener("pointerdown", (e) => {
-                drawing = true; hasStroke = true;
-                const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y);
+                if (e.pointerType === "mouse" && e.button !== 0) return;
+                e.preventDefault();
+                resize();
+                activePointerId = e.pointerId;
+                try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
+                const p = getPoint(e);
+                hasStroke = true;
+                applyStrokeStyle();
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
             });
+
             canvas.addEventListener("pointermove", (e) => {
-                if (!drawing) return;
-                const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke();
+                if (activePointerId !== e.pointerId) return;
+                e.preventDefault();
+                const p = getPoint(e);
+                ctx.lineTo(p.x, p.y);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
             });
-            ["pointerup", "pointercancel", "pointerleave"].forEach(ev =>
-                canvas.addEventListener(ev, () => { drawing = false; })
-            );
+
+            function finishPointer(e) {
+                if (activePointerId !== e.pointerId) return;
+                e.preventDefault();
+                activePointerId = null;
+                try { canvas.releasePointerCapture(e.pointerId); } catch (_) { }
+            }
+
+            canvas.addEventListener("pointerup", finishPointer);
+            canvas.addEventListener("pointercancel", finishPointer);
+
             document.getElementById(clearBtnId).addEventListener("click", () => {
+                ctx.save();
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
                 ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.restore();
+                applyStrokeStyle();
                 hasStroke = false;
+                activePointerId = null;
             });
+
             return {
                 isEmpty: () => !hasStroke,
                 toDataUrl: () => canvas.toDataURL("image/png"),
-                clear: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); hasStroke = false; }
+                clear: () => {
+                    ctx.save();
+                    ctx.setTransform(1, 0, 0, 1, 0, 0);
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.restore();
+                    applyStrokeStyle();
+                    hasStroke = false;
+                    activePointerId = null;
+                }
             };
         }
 
