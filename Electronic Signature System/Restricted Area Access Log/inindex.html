@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>管制區域人員進出登記表｜線上簽署</title>
+    <link rel="stylesheet" href="../assets/style.css" />
+    <style>
+        .dual-sig-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+            margin-top: 14px;
+        }
+
+        .check-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 18px;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: #f8fafc;
+            font-size: 0.92rem;
+        }
+
+        .check-group label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin: 0;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        @media (max-width: 720px) {
+            .dual-sig-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="card">
+            <h1><span class="js-school-name">本校</span>管制區域人員進出登記表</h1>
+            <div class="subtitle">機房／管制區進出登記與雙簽名（進出人員、陪同人員）</div>
+
+            <form id="access-log-form">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="docNumber">文件編號（選填）</label>
+                        <input type="text" id="docNumber" name="docNumber" placeholder="例：115-MR-01" />
+                    </div>
+                    <div class="form-group">
+                        <label for="handlerName">承辦人（選填）</label>
+                        <input type="text" id="handlerName" name="handlerName" placeholder="例：資訊組長" />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="visitDate">進出日期<span class="req">*</span></label>
+                        <input type="date" id="visitDate" name="visitDate" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="entryTime">進入時間<span class="req">*</span></label>
+                        <input type="time" id="entryTime" name="entryTime" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="exitTime">離開時間（離開時可填，或事後於報表補登）</label>
+                        <input type="time" id="exitTime" name="exitTime" />
+                    </div>
+                    <div class="form-group">
+                        <label for="equipmentAction">設備新增／下架</label>
+                        <select id="equipmentAction" name="equipmentAction">
+                            <option value="無">無</option>
+                            <option value="新增">新增</option>
+                            <option value="下架">下架</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group full">
+                        <label for="reason">事由<span class="req">*</span></label>
+                        <input type="text" id="reason" name="reason" placeholder="例：核心交換器巡檢、UPS 電池更換" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="visitorUnit">進出人員單位<span class="req">*</span></label>
+                        <input type="text" id="visitorUnit" name="visitorUnit" placeholder="例：○○資訊股份有限公司／資訊組"
+                            required />
+                    </div>
+                    <div class="form-group">
+                        <label for="visitorName">進出人員姓名<span class="req">*</span></label>
+                        <input type="text" id="visitorName" name="visitorName" placeholder="請輸入姓名" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="escortUnit">陪同人員單位（選填）</label>
+                        <input type="text" id="escortUnit" name="escortUnit" placeholder="例：教務處資訊組" />
+                    </div>
+                    <div class="form-group">
+                        <label for="escortName">陪同人員姓名（選填）</label>
+                        <input type="text" id="escortName" name="escortName" placeholder="請輸入姓名" />
+                    </div>
+
+                    <div class="form-group full">
+                        <label>攜入媒體（可複選）</label>
+                        <div class="check-group">
+                            <label><input type="checkbox" name="media" value="可攜式電腦" /> 可攜式電腦</label>
+                            <label><input type="checkbox" name="media" value="可攜式儲存媒體（磁片、光碟、隨身碟、外接式硬碟等）" />
+                                可攜式儲存媒體（隨身碟／外接硬碟等）</label>
+                        </div>
+                    </div>
+
+                    <div class="form-group full">
+                        <label for="mediaNote">攜入媒體補充說明（選填）</label>
+                        <input type="text" id="mediaNote" name="mediaNote" placeholder="例：已貼掃毒合格標籤、序號或型號" />
+                    </div>
+                </div>
+
+                <div class="dual-sig-grid">
+                    <div class="sig-wrapper">
+                        <div class="sig-header">
+                            <label>進出人員簽名<span class="req">*</span></label>
+                            <button type="button" id="clear-visitor-sig" class="btn btn-outline">清除</button>
+                        </div>
+                        <div class="sig-canvas-box">
+                            <canvas id="visitor-signature-pad"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="sig-wrapper">
+                        <div class="sig-header">
+                            <label>陪同人員簽名（有陪同者請簽）</label>
+                            <button type="button" id="clear-escort-sig" class="btn btn-outline">清除</button>
+                        </div>
+                        <div class="sig-canvas-box">
+                            <canvas id="escort-signature-pad"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" id="submit-btn" class="btn btn-primary" style="margin-top:18px;">確認送出進出登記</button>
+                <div id="status-box" class="status-banner"></div>
+            </form>
+        </div>
+    </div>
+
+    <script src="../assets/signature.js"></script>
+    <script>
+        // 預設今天日期
+        const visitDateInput = document.getElementById("visitDate");
+        if (visitDateInput && !visitDateInput.value) {
+            visitDateInput.value = new Date().toISOString().slice(0, 10);
+        }
+
+        // 雙簽名畫布初始化（若 assets/signature.js 只有單畫布輔助，這裡直接綁定兩個 canvas）
+        function initPad(canvasId, clearBtnId) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext("2d");
+            let drawing = false, hasStroke = false;
+
+            function resize() {
+                const rect = canvas.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                const snapshot = hasStroke ? canvas.toDataURL() : null;
+                canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+                canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.lineWidth = 2.4;
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+                ctx.strokeStyle = "#0f172a";
+                if (snapshot) {
+                    const img = new Image();
+                    img.onload = () => ctx.drawImage(img, 0, 0, rect.width, rect.height);
+                    img.src = snapshot;
+                }
+            }
+            resize();
+            window.addEventListener("resize", resize);
+
+            const pos = (e) => {
+                const r = canvas.getBoundingClientRect();
+                const src = e.touches ? e.touches[0] : e;
+                return { x: src.clientX - r.left, y: src.clientY - r.top };
+            };
+            canvas.addEventListener("pointerdown", (e) => {
+                drawing = true; hasStroke = true;
+                const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y);
+            });
+            canvas.addEventListener("pointermove", (e) => {
+                if (!drawing) return;
+                const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke();
+            });
+            ["pointerup", "pointercancel", "pointerleave"].forEach(ev =>
+                canvas.addEventListener(ev, () => { drawing = false; })
+            );
+            document.getElementById(clearBtnId).addEventListener("click", () => {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                hasStroke = false;
+            });
+            return {
+                isEmpty: () => !hasStroke,
+                toDataUrl: () => canvas.toDataURL("image/png"),
+                clear: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); hasStroke = false; }
+            };
+        }
+
+        const visitorPad = initPad("visitor-signature-pad", "clear-visitor-sig");
+        const escortPad = initPad("escort-signature-pad", "clear-escort-sig");
+
+        const form = document.getElementById("access-log-form");
+        const submitBtn = document.getElementById("submit-btn");
+        const statusBox = document.getElementById("status-box");
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            statusBox.className = "status-banner";
+            if (visitorPad.isEmpty()) {
+                statusBox.className = "status-banner error";
+                statusBox.textContent = "請先完成「進出人員簽名」。";
+                return;
+            }
+
+            const mediaChecked = Array.from(form.querySelectorAll('input[name="media"]:checked')).map(i => i.value);
+            const payload = {
+                formType: "access_log",
+                docNumber: form.docNumber.value.trim(),
+                handlerName: form.handlerName.value.trim(),
+                visitDate: form.visitDate.value,
+                entryTime: form.entryTime.value,
+                exitTime: form.exitTime.value,
+                equipmentAction: form.equipmentAction.value,
+                reason: form.reason.value.trim(),
+                visitorUnit: form.visitorUnit.value.trim(),
+                visitorName: form.visitorName.value.trim(),
+                escortUnit: form.escortUnit.value.trim(),
+                escortName: form.escortName.value.trim(),
+                media: mediaChecked.join("、"),
+                mediaNote: form.mediaNote.value.trim(),
+                signatureDataUrl: visitorPad.toDataUrl(),
+                escortSignatureDataUrl: escortPad.isEmpty() ? "" : escortPad.toDataUrl()
+            };
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = "送出與歸檔中...";
+            try {
+                const res = await callGasApi(payload);
+                statusBox.className = "status-banner success";
+                statusBox.textContent = `登記成功！流水號：${res.serialNo}，已歸檔至雲端硬碟。`;
+                form.reset();
+                visitDateInput.value = new Date().toISOString().slice(0, 10);
+                visitorPad.clear();
+                escortPad.clear();
+            } catch (err) {
+                statusBox.className = "status-banner error";
+                statusBox.textContent = "送出失敗：" + err.message;
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "確認送出進出登記";
+            }
+        });
+    </script>
+</body>
+
+</html>
