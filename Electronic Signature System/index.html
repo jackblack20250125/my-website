@@ -77,54 +77,46 @@
 
     .card-actions .btn-outline,
     .card-sub-links .nav-pill,
-    .qr-panel-actions .btn,
-    .modal-box .btn {
+    .qr-modal-actions .btn {
       width: auto;
       padding: 6px 12px;
       font-size: 0.84rem;
       margin-bottom: 0;
     }
 
-    .qr-panel {
-      display: none;
-      margin-top: 16px;
-      padding-top: 16px;
-      border-top: 1px dashed var(--border);
+    .qr-modal-box {
+      max-width: 420px;
       text-align: center;
     }
 
-    .qr-panel.open {
-      display: block;
-    }
-
-    .qr-box {
-      width: 184px;
-      height: 184px;
-      padding: 10px;
-      margin: 0 auto 10px;
+    .qr-modal-box-inner {
+      width: 260px;
+      height: 260px;
+      margin: 12px auto;
+      padding: 12px;
       background: #ffffff;
       border: 1px solid #e2e8f0;
-      border-radius: 10px;
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
-    .qr-box img,
-    .qr-box canvas {
+    .qr-modal-box-inner img,
+    .qr-modal-box-inner canvas {
       display: block;
-      width: 164px !important;
-      height: 164px !important;
+      width: 236px !important;
+      height: 236px !important;
     }
 
     .qr-url {
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       color: var(--muted);
       word-break: break-all;
-      margin-bottom: 10px;
+      margin-bottom: 14px;
     }
 
-    .qr-panel-actions {
+    .qr-modal-actions {
       display: flex;
       gap: 8px;
       justify-content: center;
@@ -132,30 +124,31 @@
     }
 
     .qr-fallback {
-      font-size: 0.82rem;
+      font-size: 0.86rem;
       color: #991b1b;
       line-height: 1.5;
-    }
-
-    .qr-modal-box {
-      max-width: 420px;
-    }
-
-    .qr-modal-img {
-      width: 280px;
-      height: 280px;
-      max-width: 100%;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 10px;
-      background: #fff;
-      margin: 8px auto 12px;
-      display: block;
     }
 
     @media (max-width: 720px) {
       .portal-grid {
         grid-template-columns: 1fr;
+      }
+    }
+
+    @media print {
+      body>.container {
+        display: none !important;
+      }
+
+      .modal-overlay {
+        position: static !important;
+        background: none !important;
+        padding: 0 !important;
+      }
+
+      .qr-modal-actions,
+      .modal-close-btn {
+        display: none !important;
       }
     }
   </style>
@@ -167,7 +160,7 @@
       <a class="back-link" href="../index.html">← 返回資訊整合平台</a>
       <span class="header-badge"><span class="js-school-name">本校</span> 資訊組</span>
       <h1>線上電子簽名系統 (Electronic Signature System)</h1>
-      <div class="subtitle">請選擇您要簽署的文件項目；若需使用手機／平板簽署，可點選卡片內的「顯示 QR Code」。</div>
+      <div class="subtitle">請選擇您要簽署的文件項目；若需使用手機／平板簽署，可點選卡片內的「顯示 QR Code」開啟對話框。</div>
 
       <div class="portal-grid">
         <!-- 卡片 1：資安保密切結書 -->
@@ -180,21 +173,11 @@
           <div>
             <div class="card-actions">
               <a class="portal-cta" href="./Information%20Security%20Confidentiality%20Agreement/index.html">前往填寫 →</a>
-              <button type="button" class="btn btn-outline" id="toggle-qr-confidentiality"
-                onclick="toggleQrPanel('confidentiality')">顯示 QR Code</button>
+              <button type="button" class="btn btn-outline" onclick="openQrModal('confidentiality')">顯示 QR Code</button>
             </div>
             <div class="card-sub-links">
               <a class="nav-pill" href="./Information%20Security%20Confidentiality%20Agreement/report.html">📊 簽署進度查詢 ／
                 資安長審核報表 →</a>
-            </div>
-          </div>
-
-          <div class="qr-panel" id="panel-confidentiality">
-            <div class="qr-box" id="qr-box-confidentiality"></div>
-            <div class="qr-url" id="url-confidentiality"></div>
-            <div class="qr-panel-actions">
-              <button type="button" class="btn btn-outline" onclick="openQrZoom('confidentiality')">放大／列印</button>
-              <button type="button" class="btn btn-outline" onclick="copyFormUrl('confidentiality', this)">複製連結</button>
             </div>
           </div>
         </div>
@@ -210,17 +193,7 @@
             <div class="card-actions">
               <a class="portal-cta"
                 href="./Google%20Workspace%20for%20Education%20Parent%20Consent%20Form/index.html">前往填寫與簽署 →</a>
-              <button type="button" class="btn btn-outline" id="toggle-qr-parent" onclick="toggleQrPanel('parent')">顯示
-                QR Code</button>
-            </div>
-          </div>
-
-          <div class="qr-panel" id="panel-parent">
-            <div class="qr-box" id="qr-box-parent"></div>
-            <div class="qr-url" id="url-parent"></div>
-            <div class="qr-panel-actions">
-              <button type="button" class="btn btn-outline" onclick="openQrZoom('parent')">放大／列印</button>
-              <button type="button" class="btn btn-outline" onclick="copyFormUrl('parent', this)">複製連結</button>
+              <button type="button" class="btn btn-outline" onclick="openQrModal('parent')">顯示 QR Code</button>
             </div>
           </div>
         </div>
@@ -246,54 +219,63 @@
       parent: "Google 教育版家長同意書 簽署 QR Code"
     };
 
-    const renderedQr = {
-      confidentiality: false,
-      parent: false
-    };
+    function closeQrModal() {
+      const modal = document.getElementById("qr-dialog-modal");
+      if (modal) modal.remove();
+    }
 
-    function renderQrInto(key) {
-      if (renderedQr[key]) return;
-      const box = document.getElementById("qr-box-" + key);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeQrModal();
+    });
+
+    function openQrModal(key) {
+      closeQrModal();
+
       const url = FORM_URLS[key];
-      box.innerHTML = "";
+      const title = FORM_TITLES[key];
 
+      const overlay = document.createElement("div");
+      overlay.id = "qr-dialog-modal";
+      overlay.className = "modal-overlay";
+      overlay.innerHTML = `
+        <div class="modal-box qr-modal-box" role="dialog" aria-modal="true" aria-labelledby="qr-dialog-title">
+          <h2 class="modal-title" id="qr-dialog-title">${title}</h2>
+          <div class="qr-modal-box-inner" id="qr-dialog-canvas"></div>
+          <div class="qr-url">${url}</div>
+          <div class="qr-modal-actions">
+            <button type="button" class="btn btn-primary" onclick="window.print()">列印此 QR Code</button>
+            <button type="button" class="btn btn-outline" id="qr-copy-btn">複製連結</button>
+            <button type="button" class="btn btn-outline modal-close-btn" id="qr-close-btn">關閉</button>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(overlay);
+
+      const box = document.getElementById("qr-dialog-canvas");
       if (typeof QRCode === "undefined") {
         box.innerHTML = `<div class="qr-fallback">目前無法載入 QR 產生器<br>請直接點「複製連結」</div>`;
-        return;
+      } else {
+        try {
+          new QRCode(box, {
+            text: url,
+            width: 236,
+            height: 236,
+            colorDark: "#0f172a",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } catch (err) {
+          box.innerHTML = `<div class="qr-fallback">網址過長無法繪製<br>請使用「複製連結」</div>`;
+        }
       }
 
-      try {
-        new QRCode(box, {
-          text: url,
-          width: 164,
-          height: 164,
-          colorDark: "#0f172a",
-          colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.M
-        });
-        renderedQr[key] = true;
-      } catch (e) {
-        box.innerHTML = `<div class="qr-fallback">網址過長無法繪製<br>請使用「複製連結」</div>`;
-      }
+      document.getElementById("qr-copy-btn").addEventListener("click", (e) => copyFormUrl(key, e.currentTarget));
+      document.getElementById("qr-close-btn").addEventListener("click", closeQrModal);
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) closeQrModal();
+      });
     }
-
-    function toggleQrPanel(key) {
-      const panel = document.getElementById("panel-" + key);
-      const btn = document.getElementById("toggle-qr-" + key);
-      const willOpen = !panel.classList.contains("open");
-
-      panel.classList.toggle("open", willOpen);
-      btn.textContent = willOpen ? "收合 QR Code" : "顯示 QR Code";
-
-      if (willOpen) {
-        renderQrInto(key);
-      }
-    }
-
-    document.addEventListener("DOMContentLoaded", () => {
-      document.getElementById("url-confidentiality").textContent = FORM_URLS.confidentiality;
-      document.getElementById("url-parent").textContent = FORM_URLS.parent;
-    });
 
     function copyFormUrl(key, btn) {
       const url = FORM_URLS[key];
@@ -319,49 +301,6 @@
       document.execCommand("copy");
       document.body.removeChild(ta);
       done();
-    }
-
-    function openQrZoom(key) {
-      const old = document.getElementById("qr-zoom-modal");
-      if (old) old.remove();
-
-      const tempBox = document.createElement("div");
-      tempBox.style.display = "none";
-      document.body.appendChild(tempBox);
-
-      let imgSrc = "";
-      if (typeof QRCode !== "undefined") {
-        new QRCode(tempBox, {
-          text: FORM_URLS[key],
-          width: 320,
-          height: 320,
-          colorDark: "#0f172a",
-          colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.M
-        });
-        const canvas = tempBox.querySelector("canvas");
-        const img = tempBox.querySelector("img");
-        imgSrc = canvas ? canvas.toDataURL("image/png") : (img ? img.src : "");
-      }
-      tempBox.remove();
-
-      const overlay = document.createElement("div");
-      overlay.id = "qr-zoom-modal";
-      overlay.className = "modal-overlay";
-      overlay.innerHTML = `
-        <div class="modal-box qr-modal-box" role="dialog" aria-modal="true">
-          <h2 class="modal-title">${FORM_TITLES[key]}</h2>
-          ${imgSrc ? `<img class="qr-modal-img" src="${imgSrc}" alt="${FORM_TITLES[key]}" />` : `<div class="qr-fallback">無法產生放大圖檔</div>`}
-          <div class="qr-url">${FORM_URLS[key]}</div>
-          <div class="qr-panel-actions">
-            <button type="button" class="btn btn-primary" onclick="window.print()">列印此 QR Code</button>
-            <button type="button" class="btn btn-outline" id="close-qr-zoom">關閉</button>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(overlay);
-      document.getElementById("close-qr-zoom").addEventListener("click", () => overlay.remove());
-      overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
     }
   </script>
 </body>
