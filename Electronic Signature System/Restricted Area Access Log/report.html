@@ -136,6 +136,12 @@
             font-weight: 600;
         }
 
+        .pdf-pending-tag {
+            color: #b45309;
+            font-weight: 600;
+            font-size: 0.76rem;
+        }
+
         @media print {
             @page {
                 size: A4 landscape;
@@ -245,6 +251,7 @@
                         <button type="button" id="mark-reviewed-btn" class="btn btn-secondary">✅ 將勾選項目註記為「已呈核」</button>
                         <button type="button" id="unmark-reviewed-btn" class="btn btn-outline">↩️ 取消呈核註記</button>
                         <button type="button" id="export-csv-btn" class="btn btn-outline">📥 匯出勾選項目 CSV</button>
+                        <button type="button" id="flush-queue-btn" class="btn btn-outline">⚡ 立即產製待處理 PDF</button>
                     </div>
 
                     <div class="access-report-sheet">
@@ -268,10 +275,10 @@
                                     <th style="width:166px;">離開時間／補填</th>
                                     <th style="width:108px;">單位</th>
                                     <th style="width:78px;">姓名</th>
-                                    <th style="width:132px;">事由</th>
+                                    <th style="width:130px;">事由</th>
                                     <th style="width:56px;text-align:center;">設備</th>
                                     <th class="no-print" style="width:92px;text-align:center;">呈核狀態</th>
-                                    <th style="width:62px;text-align:center;">原件</th>
+                                    <th style="width:68px;text-align:center;">原件</th>
                                 </tr>
                             </thead>
                             <tbody id="admin-tbody"></tbody>
@@ -368,17 +375,25 @@
         });
         document.getElementById("refresh-btn").addEventListener("click", loadPublicLogs);
 
-        // === 管理解鎖、補填離開時間與呈核狀態管理 ===
+        // === 管理解鎖、補填離開時間、背景佇列觸發與呈核狀態管理 ===
         const unlockForm = document.getElementById("unlock-form");
         const unlockBtn = document.getElementById("unlock-btn");
         const passcodeInput = document.getElementById("admin-passcode");
         const adminStatus = document.getElementById("admin-status");
         const adminWorkspace = document.getElementById("admin-workspace");
+        const flushQueueBtn = document.getElementById("flush-queue-btn");
 
         const adminReviewFilter = document.getElementById("admin-review-filter");
         const adminDateFrom = document.getElementById("admin-date-from");
         const adminDateTo = document.getElementById("admin-date-to");
         const selectAllAdmin = document.getElementById("select-all-admin");
+
+        function updateQueueButtonLabel(pendingCount) {
+            const n = Number(pendingCount || 0);
+            flushQueueBtn.textContent = n > 0
+                ? `⚡ 立即產製待處理 PDF（待處理 ${n} 筆）`
+                : "⚡ 立即產製待處理 PDF";
+        }
 
         unlockForm.addEventListener("submit", async (e) => {
             e.preventDefault();
@@ -409,6 +424,7 @@
             const res = await callGasApi({ action: "access_log_admin", passcode: code });
             adminLogs = res.records || [];
             document.getElementById("report-time-label").textContent = `製表時間：${res.generatedAt || ""}`;
+            updateQueueButtonLabel(res.pendingQueue);
             if (autoSelectDefault) {
                 applyDefaultSelection();
             }
@@ -436,7 +452,6 @@
             getFilteredAdminLogs().forEach(r => {
                 const unreviewed = !String(r.reviewStatus || "").trim();
                 const hasExitTime = Boolean(String(r.exitTime || "").trim());
-                // 僅自動勾選「未呈核 且 已填妥離開時間」之完整紀錄
                 if (unreviewed && hasExitTime) {
                     selectedSerials.add(r.serialNo);
                 }
@@ -474,12 +489,16 @@
             }
 
             tbody.innerHTML = list.map((r) => {
-                const safeUrl = String(r.pdfUrl || "").startsWith("https://") ? escapeHtmlClient(r.pdfUrl) : "#";
                 const isChecked = selectedSerials.has(r.serialNo);
                 const revText = String(r.reviewStatus || "").trim();
                 const statusBadge = revText
                     ? `<span class="badge-reviewed">${escapeHtmlClient(revText)}</span>`
                     : `<span class="badge-pending">未呈核</span>`;
+
+                const hasPdf = String(r.pdfUrl || "").startsWith("https://");
+                const pdfCellHtml = hasPdf
+                    ? `<a class="no-print" href="${escapeHtmlClient(r.pdfUrl)}" target="_blank" rel="noopener noreferrer">檢視PDF</a><span class="print-only-inline">✓</span>`
+                    : `<span class="no-print pdf-pending-tag">⏳ 產製中</span><span class="print-only-inline">產製中</span>`;
 
                 return `
           <tr data-serial="${escapeHtmlClient(r.serialNo)}" class="${isChecked ? "" : "unselected-for-print"}">
@@ -502,10 +521,7 @@
             <td>${escapeHtmlClient(r.reason || "")}</td>
             <td style="text-align:center;">${escapeHtmlClient(r.equipmentAction || "無")}</td>
             <td class="no-print" style="text-align:center;">${statusBadge}</td>
-            <td style="text-align:center;">
-              <a class="no-print" href="${safeUrl}" target="_blank" rel="noopener noreferrer">檢視PDF</a>
-              <span class="print-only-inline">✓</span>
-            </td>
+            <td style="text-align:center;">${pdfCellHtml}</td>
           </tr>
         `;
             }).join("");
@@ -557,7 +573,7 @@
                 if (target) {
                     target.exitTime = exitTime;
                     if (!String(target.reviewStatus || "").trim()) {
-                        selectedSerials.add(serialNo); // 補填完離開時間自動幫組長打勾納入待印清單
+                        selectedSerials.add(serialNo);
                     }
                 }
                 renderAdminLogs();
@@ -613,6 +629,21 @@
 
         document.getElementById("mark-reviewed-btn").addEventListener("click", () => batchUpdateReviewStatus("mark"));
         document.getElementById("unmark-reviewed-btn").addEventListener("click", () => batchUpdateReviewStatus("clear"));
+
+        flushQueueBtn.addEventListener("click", async () => {
+            flushQueueBtn.disabled = true;
+            flushQueueBtn.textContent = "⏳ 正在產製 PDF...";
+            try {
+                const res = await callGasApi({ action: "flush_queue", passcode: currentPasscode });
+                await fetchAdminLogs(currentPasscode, false);
+                alert(`已完成產製 ${res.processed} 份 PDF（剩餘待處理：${res.remaining} 份）。`);
+            } catch (err) {
+                alert("執行失敗：" + err.message);
+                updateQueueButtonLabel(0);
+            } finally {
+                flushQueueBtn.disabled = false;
+            }
+        });
 
         document.getElementById("export-csv-btn").addEventListener("click", () => {
             const list = getSelectedVisibleLogs();

@@ -84,7 +84,7 @@
     }
 
     .col-pdf {
-      width: 68px;
+      width: 72px;
       white-space: nowrap;
       text-align: center;
     }
@@ -113,6 +113,12 @@
       background: #fef3c7;
       color: #92400e;
       font-weight: 600;
+    }
+
+    .pdf-pending-tag {
+      color: #b45309;
+      font-weight: 600;
+      font-size: 0.76rem;
     }
 
     .toolbar-row {
@@ -288,6 +294,7 @@
             <button type="button" id="mark-reviewed-btn" class="btn btn-secondary">✅ 將勾選項目註記為「已呈核」</button>
             <button type="button" id="unmark-reviewed-btn" class="btn btn-outline">↩️ 取消呈核註記</button>
             <button type="button" id="export-csv-btn" class="btn btn-outline">📥 匯出勾選項目 CSV</button>
+            <button type="button" id="flush-queue-btn" class="btn btn-outline">⚡ 立即產製待處理 PDF</button>
           </div>
 
           <!-- A4 正式簽核報表本體 -->
@@ -429,18 +436,26 @@
     keywordInput.addEventListener("input", renderPublicTable);
     document.getElementById("refresh-btn").addEventListener("click", loadPublicProgress);
 
-    // === 管理報表與批次呈核註記 ===
+    // === 管理報表、背景佇列觸發與批次呈核註記 ===
     const unlockForm = document.getElementById("unlock-form");
     const unlockBtn = document.getElementById("unlock-btn");
     const passcodeInput = document.getElementById("admin-passcode");
     const adminStatus = document.getElementById("admin-status");
     const auditWorkspace = document.getElementById("audit-workspace");
+    const flushQueueBtn = document.getElementById("flush-queue-btn");
 
     const auditReviewFilter = document.getElementById("audit-review-filter");
     const auditRoleFilter = document.getElementById("audit-role-filter");
     const auditDateFrom = document.getElementById("audit-date-from");
     const auditDateTo = document.getElementById("audit-date-to");
     const selectAllAudit = document.getElementById("select-all-audit");
+
+    function updateQueueButtonLabel(pendingCount) {
+      const n = Number(pendingCount || 0);
+      flushQueueBtn.textContent = n > 0
+        ? `⚡ 立即產製待處理 PDF（待處理 ${n} 筆）`
+        : "⚡ 立即產製待處理 PDF";
+    }
 
     unlockForm.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -471,6 +486,7 @@
       const res = await callGasApi({ action: "admin_report", passcode: code });
       fullAuditRecords = res.records || [];
       reportGeneratedAt = res.generatedAt || "";
+      updateQueueButtonLabel(res.pendingQueue);
       if (autoSelectDefault) {
         applyDefaultSelectionForCurrentFilter();
       }
@@ -499,7 +515,6 @@
       selectedSerials.clear();
       const visible = getFilteredAuditRecords();
       visible.forEach(r => {
-        // 未呈核項目預設全勾；若在檢視已呈核清單則預設不勾，讓使用者自行挑要重印哪幾筆
         if (!String(r.reviewStatus || "").trim()) {
           selectedSerials.add(r.serialNo);
         }
@@ -541,12 +556,16 @@
       }
 
       tbody.innerHTML = list.map((r) => {
-        const safeUrl = String(r.pdfUrl || "").startsWith("https://") ? escapeHtmlClient(r.pdfUrl) : "#";
         const isChecked = selectedSerials.has(r.serialNo);
         const revText = String(r.reviewStatus || "").trim();
         const statusBadge = revText
           ? `<span class="badge-reviewed">${escapeHtmlClient(revText)}</span>`
           : `<span class="badge-unreviewed">未呈核</span>`;
+
+        const hasPdf = String(r.pdfUrl || "").startsWith("https://");
+        const pdfCellHtml = hasPdf
+          ? `<a class="no-print" href="${escapeHtmlClient(r.pdfUrl)}" target="_blank" rel="noopener noreferrer">檢視PDF</a><span class="print-only-inline">✓ 已歸檔</span>`
+          : `<span class="no-print pdf-pending-tag">⏳ 產製中</span><span class="print-only-inline">產製中</span>`;
 
         return `
           <tr data-serial="${escapeHtmlClient(r.serialNo)}" class="${isChecked ? "" : "unselected-for-print"}">
@@ -562,10 +581,7 @@
             <td class="col-reason">${escapeHtmlClient(r.projectName || "—")}</td>
             <td class="col-phone">${escapeHtmlClient(r.phone || "—")}</td>
             <td class="col-status no-print">${statusBadge}</td>
-            <td class="col-pdf">
-              <a class="no-print" href="${safeUrl}" target="_blank" rel="noopener noreferrer">檢視PDF</a>
-              <span class="print-only-inline">✓ 已歸檔</span>
-            </td>
+            <td class="col-pdf">${pdfCellHtml}</td>
           </tr>
         `;
       }).join("");
@@ -642,6 +658,21 @@
 
     document.getElementById("mark-reviewed-btn").addEventListener("click", () => batchUpdateReviewStatus("mark"));
     document.getElementById("unmark-reviewed-btn").addEventListener("click", () => batchUpdateReviewStatus("clear"));
+
+    flushQueueBtn.addEventListener("click", async () => {
+      flushQueueBtn.disabled = true;
+      flushQueueBtn.textContent = "⏳ 正在產製 PDF 與寄信...";
+      try {
+        const res = await callGasApi({ action: "flush_queue", passcode: currentPasscode });
+        await fetchAdminRecords(currentPasscode, false);
+        alert(`已完成產製 ${res.processed} 份 PDF（剩餘待處理：${res.remaining} 份）。`);
+      } catch (err) {
+        alert("執行失敗：" + err.message);
+        updateQueueButtonLabel(0);
+      } finally {
+        flushQueueBtn.disabled = false;
+      }
+    });
 
     document.getElementById("export-csv-btn").addEventListener("click", () => {
       const list = getSelectedVisibleRecords();
