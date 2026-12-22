@@ -62,7 +62,7 @@
 
         .terms-box {
             border: 1px solid #334155;
-            padding: 10px 14px;
+            padding: 11px 15px;
             border-radius: 4px;
             margin-bottom: 14px;
             font-size: 12.5px;
@@ -87,7 +87,9 @@
 
         .form-table td {
             border: 1px solid #334155;
-            padding: 9px 11px;
+            height: 58px;
+            padding: 13px 12px;
+            box-sizing: border-box;
             vertical-align: middle;
         }
 
@@ -99,8 +101,8 @@
         }
 
         .choice-line {
-            margin: 5px 0;
-            line-height: 1.65;
+            margin: 6px 0;
+            line-height: 1.75;
         }
 
         .sq {
@@ -116,7 +118,7 @@
         }
 
         .sig-area {
-            height: 80px;
+            height: 110px !important;
             vertical-align: bottom !important;
             color: #64748b;
             font-size: 12px;
@@ -126,7 +128,7 @@
             display: flex;
             align-items: center;
             gap: 10px;
-            margin: 16px 0 10px;
+            margin: 18px 0 10px;
             color: #475569;
             font-size: 12px;
             font-weight: 700;
@@ -149,7 +151,9 @@
 
         .office-table td {
             border: 1px solid #64748b;
-            padding: 7px 10px;
+            height: 50px;
+            padding: 11px 10px;
+            box-sizing: border-box;
             vertical-align: middle;
         }
 
@@ -168,7 +172,7 @@
         @media print {
             @page {
                 size: A4 portrait;
-                margin: 12mm 14mm;
+                margin: 10mm 14mm;
             }
 
             body {
@@ -240,7 +244,7 @@
                     <div class="choice-line">
                         <span class="sq">□</span><strong>同意</strong>開啟並授權使用本校 Google 教育版帳號（包含上述核心服務及教學所需之附加服務）。
                     </div>
-                    <div class="choice-line" style="margin-top:8px;">
+                    <div class="choice-line" style="margin-top:10px;">
                         <span class="sq">□</span><strong>不同意</strong>申請／使用本校 Google 教育版帳號。<br>
                         <span style="font-size:12px;margin-left:19px;">※
                             勾選不同意者請留家長聯絡電話（供聯繫替代教學方案）：_________________________</span>
@@ -259,7 +263,7 @@
             <tr>
                 <td class="lbl">家長／法定代理人<br>親筆簽名或蓋章</td>
                 <td class="sig-area" colspan="2">（請於此欄親筆簽名）</td>
-                <td style="vertical-align:bottom;font-size:12.5px;">
+                <td class="sig-area" style="color:#0f172a;font-size:12.5px;">
                     簽署日期：<br><br>
                     民國 _____ 年 ___ 月 ___ 日
                 </td>
@@ -267,7 +271,7 @@
         </table>
 
         <div style="font-size:12px;color:#475569;">
-            ※ 填妥簽名後請交回班級導師彙整轉交教務處資訊組。紙本原件經掃描存入該入學屆別專屬加密資料夾後，將於學生畢業離校時隨同電子檔一併定期銷毀。
+            ※ 填妥簽名後請交回班級導師彙整轉交資訊組。紙本原件經掃描存入該入學屆別專屬加密資料夾後，將於學生畢業離校時隨同電子檔一併定期銷毀。
         </div>
 
         <div class="office-divider">學校資訊組歸檔註記欄（以下家長免填）</div>
