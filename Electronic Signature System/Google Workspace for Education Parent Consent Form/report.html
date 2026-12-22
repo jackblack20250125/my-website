@@ -4,11 +4,24 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Google 教育版家長同意書｜各班未簽催繳查詢與資訊組管理報表</title>
+    <title>Google 教育版家長同意書｜資訊組催繳與帳號狀態管理</title>
     <link rel="stylesheet" href="../assets/style.css" />
     <style>
         .container {
             max-width: 1200px;
+        }
+
+        .stats-grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        @media (max-width: 860px) {
+            .stats-grid-4 {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
         }
 
         .toolbar-row {
@@ -135,36 +148,11 @@
             font-size: 0.9rem;
         }
 
-        .ciso-signoff-table {
-            width: 100%;
-            table-layout: fixed;
-            border-collapse: collapse;
-            margin-top: 16px;
-        }
-
-        .ciso-signoff-table th,
-        .ciso-signoff-table td {
-            border: 1px solid #cbd5e1;
-            padding: 8px 10px;
-        }
-
-        .ciso-signoff-table tbody td {
-            height: 76px;
-            vertical-align: bottom;
-            text-align: center;
-        }
-
-        body.print-mode-summary #per-class-slips-area,
-        body.print-mode-summary #admin-section-wrap {
+        body.print-mode-summary #per-class-slips-area {
             display: none !important;
         }
 
-        body.print-mode-slips #teacher-summary-area,
-        body.print-mode-slips #admin-section-wrap {
-            display: none !important;
-        }
-
-        body.print-mode-admin #teacher-section-wrap {
+        body.print-mode-slips #summary-report-area {
             display: none !important;
         }
 
@@ -180,8 +168,7 @@
             }
 
             .card,
-            .report-sheet,
-            .admin-box {
+            .report-sheet {
                 border: none !important;
                 box-shadow: none !important;
                 padding: 0 !important;
@@ -212,197 +199,121 @@
                     href="./blank.html" target="_blank" rel="noopener">🖨️ 列印空白紙本同意書</a>
             </div>
 
-            <!-- 第一區：教職員／導師催繳查詢區 -->
-            <div id="teacher-section-wrap">
-                <div class="no-print">
-                    <span class="header-badge"><span class="js-school-name">本校</span> 導師催繳與各班進度查詢</span>
-                    <h1>Google 教育版家長同意書 簽署催繳看板</h1>
-                    <p class="subtitle">為保護學生個人資料，請輸入「教職員查詢碼」檢視各班達成率、複製未簽催繳名單或列印分班催繳單（已交紙本並由資訊組登錄者將自動排除於未簽名單外）。</p>
+            <div class="no-print">
+                <span class="header-badge"><span class="js-school-name">本校</span> 資訊組專用管理後台</span>
+                <h1>Google 教育版家長同意書 簽署進度與未簽催繳管理</h1>
+                <p class="subtitle">請輸入資訊組管理通行碼，統一執行紙本／轉出狀態登錄、列印各班未簽催繳單及匯出全校帳號開通狀態表。</p>
 
-                    <form id="teacher-unlock-form" class="filter-bar">
-                        <input type="password" id="teacher-passcode" placeholder="請輸入教職員查詢碼" autocomplete="off" />
-                        <button type="submit" id="teacher-unlock-btn" class="btn btn-primary">驗證並查詢各班未簽名單</button>
-                    </form>
-                    <div id="teacher-status" class="status-banner"></div>
-                </div>
-
-                <div id="teacher-workspace" style="display:none;">
-                    <div id="teacher-stats" class="stats-grid no-print"></div>
-
-                    <div class="toolbar-row no-print">
-                        <select id="t-division-filter">
-                            <option value="ALL">全部學制</option>
-                        </select>
-                        <select id="t-class-filter">
-                            <option value="ALL">全部班級</option>
-                        </select>
-                        <select id="t-status-filter">
-                            <option value="UNSIGNED" selected>狀態：僅顯示未簽署（催繳用）</option>
-                            <option value="SIGNED">狀態：僅顯示已簽署（含線上與紙本）</option>
-                            <option value="ALL">狀態：顯示全班在學名單</option>
-                        </select>
-                    </div>
-
-                    <div class="toolbar-row no-print">
-                        <button type="button" id="print-summary-btn" class="btn btn-primary">🖨️ 列印「全校／篩選未簽名總表」</button>
-                        <button type="button" id="print-slips-btn" class="btn btn-secondary">🖨️
-                            列印「分班未簽催繳單（一班一頁）」</button>
-                        <button type="button" id="copy-line-masked-btn" class="btn btn-outline">📋 複製未簽遮罩名單（貼班親 LINE
-                            群組）</button>
-                        <button type="button" id="copy-line-full-btn" class="btn btn-outline">📋 複製未簽完整姓名（導師留存）</button>
-                    </div>
-
-                    <div id="teacher-summary-area" class="report-sheet">
-                        <div class="audit-title"><span class="js-school-name">本校</span> Google 教育版家長同意書 各班簽署統計暨未簽清冊
-                        </div>
-                        <div class="audit-meta-row">
-                            <span id="t-scope-label">範圍：全部班級</span>
-                            <span id="t-count-label">符合筆數：0 人</span>
-                            <span id="t-time-label">查詢時間：--</span>
-                        </div>
-
-                        <table class="data-table" style="margin-bottom:18px;">
-                            <thead>
-                                <tr>
-                                    <th>學制</th>
-                                    <th>班級代碼</th>
-                                    <th>班級名稱</th>
-                                    <th>應簽人數</th>
-                                    <th>已簽人數（含紙本）</th>
-                                    <th>尚未簽署</th>
-                                    <th>達成率</th>
-                                </tr>
-                            </thead>
-                            <tbody id="class-overview-tbody"></tbody>
-                        </table>
-
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th style="width:60px;">序號</th>
-                                    <th>學制</th>
-                                    <th>班級</th>
-                                    <th style="width:70px;">座號</th>
-                                    <th>學號</th>
-                                    <th>學生姓名</th>
-                                    <th>簽署狀態</th>
-                                    <th>簽署／登錄時間</th>
-                                </tr>
-                            </thead>
-                            <tbody id="teacher-student-tbody"></tbody>
-                        </table>
-                    </div>
-
-                    <div id="per-class-slips-area" style="display:none;"></div>
-                </div>
+                <form id="admin-unlock-form" class="filter-bar">
+                    <input type="password" id="admin-passcode" placeholder="請輸入資訊組管理通行碼" autocomplete="off" />
+                    <button type="submit" id="admin-unlock-btn" class="btn btn-primary">驗證並載入管理資料</button>
+                </form>
+                <div id="admin-status" class="status-banner"></div>
             </div>
 
-            <!-- 第二區：資訊組長專屬管理後台 -->
-            <div id="admin-section-wrap" class="admin-box">
-                <div class="no-print">
-                    <h2>🔐 資訊組專用：紙本簽署登錄、『不同意』專案清冊 ＆ 核章報表</h2>
-                    <p class="subtitle">輸入管理通行碼（<code>ADMIN_PASSCODE</code>）可快速註記「紙本簽署／轉出」、檢視「不同意」名單與匯出全校開通對照 CSV。</p>
+            <div id="admin-workspace" style="display:none;">
+                <!-- 頂部統計卡 -->
+                <div id="stats-cards" class="stats-grid-4 no-print"></div>
 
-                    <form id="admin-unlock-form" class="filter-bar">
-                        <input type="password" id="admin-passcode" placeholder="請輸入資訊組管理通行碼" autocomplete="off" />
-                        <button type="submit" id="admin-unlock-btn" class="btn btn-primary">驗證並載入資訊組管理後台</button>
-                    </form>
-                    <div id="admin-status" class="status-banner"></div>
+                <!-- 紙本簽署與在籍異動快速登錄區 -->
+                <div class="paper-ops-panel no-print">
+                    <h3>📄 快速登錄「紙本簽署」或「轉出／休學」狀態（同步寫回試算表 `學生名冊`）</h3>
+                    <div class="toolbar-row" style="margin-bottom:0;margin-top:8px;">
+                        <select id="ops-class-select">
+                            <option value="">選擇班級...</option>
+                        </select>
+                        <select id="ops-student-select">
+                            <option value="">請先選班級...</option>
+                        </select>
+                        <select id="ops-status-select">
+                            <option value="紙本同意">📄 紙本同意（計入已簽、排除催繳）</option>
+                            <option value="紙本不同意">⚠️ 紙本不同意（計入已簽、列入不同意名單）</option>
+                            <option value="轉出">📤 轉出（排除於應簽與催繳母數外）</option>
+                            <option value="休學">📤 休學（排除於應簽與催繳母數外）</option>
+                            <option value="在學">🔄 恢復為「在學」（由線上簽署決定狀態）</option>
+                        </select>
+                        <button type="button" id="ops-save-btn" class="btn btn-primary">儲存狀態</button>
+                    </div>
+                    <div class="folder-hint-box" id="cohort-folder-hint">
+                        📁 <strong>紙本掃描檔歸檔提醒：</strong>請將手動掃描之紙本同意書放入雲端硬碟家長同意書總資料夾下的對應屆別子資料夾，畢業當年 9
+                        月後系統排程即會隨同線上簽名檔一併自動移至垃圾桶銷毀。
+                    </div>
                 </div>
 
-                <div id="admin-workspace" style="display:none;">
-                    <!-- 紙本簽署與在籍異動快速登錄區 -->
-                    <div class="paper-ops-panel no-print">
-                        <h3>📄 快速登錄「紙本簽署」或「轉出／休學」狀態（同步寫回試算表 `學生名冊`）</h3>
-                        <div class="toolbar-row" style="margin-bottom:0;margin-top:8px;">
-                            <select id="ops-class-select">
-                                <option value="">選擇班級...</option>
-                            </select>
-                            <select id="ops-student-select">
-                                <option value="">請先選班級...</option>
-                            </select>
-                            <select id="ops-status-select">
-                                <option value="紙本同意">📄 紙本同意（計入已簽、排除催繳）</option>
-                                <option value="紙本不同意">⚠️ 紙本不同意（計入已簽、列入不同意清冊）</option>
-                                <option value="轉出">📤 轉出（排除於應簽與催繳母數外）</option>
-                                <option value="休學">📤 休學（排除於應簽與催繳母數外）</option>
-                                <option value="在學">🔄 恢復為「在學」（由線上簽署決定狀態）</option>
-                            </select>
-                            <button type="button" id="ops-save-btn" class="btn btn-primary">儲存狀態</button>
-                        </div>
-                        <div class="folder-hint-box" id="cohort-folder-hint">
-                            📁 <strong>紙本掃描檔歸檔提醒：</strong>請將手動掃描之紙本同意書 PDF／圖檔，直接放入雲端硬碟家長同意書總資料夾下的對應屆別子資料夾，畢業當年 9
-                            月後系統排程即會隨同線上簽名檔一併自動移至垃圾桶銷毀。
-                        </div>
-                    </div>
-
-                    <div class="toolbar-row no-print">
-                        <select id="a-choice-filter">
-                            <option value="LATEST_ALL">簽署紀錄：顯示每位學生最新有效紀錄（含線上與紙本）</option>
-                            <option value="DISAGREE_ONLY">⚠️ 專案篩選：僅顯示「不同意」（含線上與紙本不同意）</option>
-                            <option value="PAPER_ONLY">📄 僅顯示「紙本簽署」學生清冊</option>
-                            <option value="AGREE_ONLY">僅顯示「同意」（含線上與紙本同意）</option>
-                            <option value="HISTORY_ALL">顯示全部歷史紀錄（含覆蓋前舊筆）</option>
-                        </select>
-
-                        <select id="a-class-filter">
-                            <option value="ALL">全部班級</option>
-                        </select>
-                    </div>
-
-                    <div class="toolbar-row no-print">
-                        <button type="button" id="print-admin-btn" class="btn btn-primary">🖨️ 列印目前清冊（含三欄核章）</button>
-                        <button type="button" id="export-roster-csv-btn" class="btn btn-secondary">📥
-                            匯出「全校名冊最新狀態對照表」CSV</button>
-                        <button type="button" id="export-records-csv-btn" class="btn btn-outline">📥 匯出目前篩選簽署明細
-                            CSV</button>
-                        <button type="button" id="flush-queue-btn" class="btn btn-outline">⚡ 立即產製待處理 PDF</button>
-                    </div>
-
-                    <div class="report-sheet">
-                        <div class="audit-title"><span class="js-school-name">本校</span> Google 教育版家長同意書 簽署管理稽核清冊</div>
-                        <div class="audit-meta-row">
-                            <span id="a-scope-label">篩選範圍：最新有效紀錄</span>
-                            <span id="a-count-label">筆數：0 筆</span>
-                            <span id="a-time-label">製表時間：--</span>
-                        </div>
-
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th style="width:44px;">序號</th>
-                                    <th style="width:120px;">流水號／來源</th>
-                                    <th style="width:128px;">簽署時間</th>
-                                    <th style="width:96px;">班級／座號</th>
-                                    <th style="width:86px;">學生姓名</th>
-                                    <th style="width:92px;">學號</th>
-                                    <th style="width:105px;">家長（關係）</th>
-                                    <th style="width:88px;">意願</th>
-                                    <th style="width:108px;">不同意聯絡電話</th>
-                                    <th style="width:74px;">原件</th>
-                                </tr>
-                            </thead>
-                            <tbody id="admin-records-tbody"></tbody>
-                        </table>
-
-                        <table class="ciso-signoff-table">
-                            <thead>
-                                <tr>
-                                    <th style="width:33.33%;">承辦人（資訊組）</th>
-                                    <th style="width:33.33%;">單位主管</th>
-                                    <th style="width:33.34%;">校長／資安長</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td></td>
-                                    <td></td>
-                                    <td></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                <!-- 篩選與操作按鈕 -->
+                <div class="toolbar-row no-print">
+                    <select id="division-filter">
+                        <option value="ALL">全部學制</option>
+                    </select>
+                    <select id="class-filter">
+                        <option value="ALL">全部班級</option>
+                    </select>
+                    <select id="status-filter">
+                        <option value="UNSIGNED" selected>狀態：僅顯示未簽署（催繳用）</option>
+                        <option value="DISAGREE">⚠️ 狀態：僅顯示「不同意」（含家長電話）</option>
+                        <option value="PAPER">📄 狀態：僅顯示「紙本簽署」</option>
+                        <option value="SIGNED">狀態：顯示所有已簽署（含線上與紙本）</option>
+                        <option value="ALL">狀態：顯示全班在學名單</option>
+                    </select>
                 </div>
+
+                <div class="toolbar-row no-print">
+                    <button type="button" id="print-summary-btn" class="btn btn-primary">🖨️ 列印「全校／篩選總表」</button>
+                    <button type="button" id="print-slips-btn" class="btn btn-secondary">🖨️
+                        列印「分班未簽催繳單（一班一頁發導師）」</button>
+                    <button type="button" id="copy-line-masked-btn" class="btn btn-outline">📋 複製未簽遮罩名單（轉傳群組）</button>
+                    <button type="button" id="export-roster-csv-btn" class="btn btn-outline">📥 匯出全校帳號開通狀態 CSV</button>
+                    <button type="button" id="flush-queue-btn" class="btn btn-outline">⚡ 立即產製待處理 PDF</button>
+                </div>
+
+                <!-- 總表檢視區 -->
+                <div id="summary-report-area" class="report-sheet">
+                    <div class="audit-title"><span class="js-school-name">本校</span> Google 教育版家長同意書 各班簽署統計暨狀態清冊</div>
+                    <div class="audit-meta-row">
+                        <span id="scope-label">範圍：全部班級</span>
+                        <span id="count-label">符合筆數：0 人</span>
+                        <span id="time-label">統計時間：--</span>
+                    </div>
+
+                    <!-- 各班達成率總覽表 -->
+                    <table class="data-table" style="margin-bottom:18px;">
+                        <thead>
+                            <tr>
+                                <th>學制</th>
+                                <th>班級代碼</th>
+                                <th>班級名稱</th>
+                                <th>應簽人數</th>
+                                <th>已簽人數（含紙本）</th>
+                                <th>不同意</th>
+                                <th>尚未簽署</th>
+                                <th>達成率</th>
+                            </tr>
+                        </thead>
+                        <tbody id="class-overview-tbody"></tbody>
+                    </table>
+
+                    <!-- 學生狀態明細表 -->
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th style="width:48px;">序號</th>
+                                <th>學制</th>
+                                <th>班級</th>
+                                <th style="width:58px;">座號</th>
+                                <th>學號</th>
+                                <th>學生姓名</th>
+                                <th>簽署狀態</th>
+                                <th class="no-print">家長／聯絡電話（不同意者）</th>
+                                <th>簽署時間</th>
+                                <th class="no-print" style="width:74px;text-align:center;">原件</th>
+                            </tr>
+                        </thead>
+                        <tbody id="student-list-tbody"></tbody>
+                    </table>
+                </div>
+
+                <!-- 分班一班一頁催繳單（列印分班單時自動展開） -->
+                <div id="per-class-slips-area" style="display:none;"></div>
             </div>
 
         </div>
@@ -410,9 +321,24 @@
 
     <script src="../assets/signature.js"></script>
     <script>
-        let teacherData = { stats: {}, classes: [], students: [], generatedAt: "" };
-        let adminData = { stats: {}, classes: [], students: [], allRoster: [], cohortFolders: [], records: [], generatedAt: "" };
+        let adminData = { stats: {}, classes: [], students: [], allRoster: [], cohortFolders: [], generatedAt: "" };
         let currentAdminCode = "";
+
+        const aForm = document.getElementById("admin-unlock-form");
+        const aBtn = document.getElementById("admin-unlock-btn");
+        const aPassInput = document.getElementById("admin-passcode");
+        const aStatus = document.getElementById("admin-status");
+        const aWorkspace = document.getElementById("admin-workspace");
+        const flushQueueBtn = document.getElementById("flush-queue-btn");
+
+        const divFilter = document.getElementById("division-filter");
+        const classFilter = document.getElementById("class-filter");
+        const statusFilter = document.getElementById("status-filter");
+
+        const opsClassSelect = document.getElementById("ops-class-select");
+        const opsStudentSelect = document.getElementById("ops-student-select");
+        const opsStatusSelect = document.getElementById("ops-status-select");
+        const opsSaveBtn = document.getElementById("ops-save-btn");
 
         function formatConsentBadge(choice) {
             if (choice === "紙本同意") return `<span class="badge-paper">已簽（紙本同意）</span>`;
@@ -421,247 +347,6 @@
             if (choice === "同意") return `<span class="badge-ok">已簽（同意）</span>`;
             return `<span class="badge-warn">尚未簽署</span>`;
         }
-
-        // =========================================================================
-        // 第一區：導師催繳查詢邏輯
-        // =========================================================================
-        const tForm = document.getElementById("teacher-unlock-form");
-        const tBtn = document.getElementById("teacher-unlock-btn");
-        const tPassInput = document.getElementById("teacher-passcode");
-        const tStatus = document.getElementById("teacher-status");
-        const tWorkspace = document.getElementById("teacher-workspace");
-
-        const tDivFilter = document.getElementById("t-division-filter");
-        const tClassFilter = document.getElementById("t-class-filter");
-        const tStatusFilter = document.getElementById("t-status-filter");
-
-        tForm.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const code = tPassInput.value.trim();
-            tStatus.className = "status-banner";
-            if (!code) {
-                tStatus.className = "status-banner error";
-                tStatus.textContent = "請先輸入教職員查詢碼。";
-                return;
-            }
-            tBtn.disabled = true;
-            tBtn.textContent = "查詢比對中...";
-            try {
-                const res = await callGasApi({ action: "parent_teacher_report", passcode: code });
-                teacherData = res;
-                tPassInput.value = "";
-                tWorkspace.style.display = "block";
-                initTeacherFilters();
-                renderTeacherSection();
-            } catch (err) {
-                tStatus.className = "status-banner error";
-                tStatus.textContent = err.message;
-            } finally {
-                tBtn.disabled = false;
-                tBtn.textContent = "驗證並查詢各班未簽名單";
-            }
-        });
-
-        function initTeacherFilters() {
-            const divs = [];
-            teacherData.classes.forEach(c => {
-                if (!divs.includes(c.division)) divs.push(c.division);
-            });
-            tDivFilter.innerHTML = '<option value="ALL">全部學制</option>' +
-                divs.map(d => `<option value="${escapeHtmlClient(d)}">${escapeHtmlClient(d)}</option>`).join("");
-            populateTeacherClassDropdown();
-        }
-
-        function populateTeacherClassDropdown() {
-            const div = tDivFilter.value;
-            const list = teacherData.classes.filter(c => div === "ALL" || c.division === div);
-            tClassFilter.innerHTML = '<option value="ALL">全部班級</option>' +
-                list.map(c => `<option value="${escapeHtmlClient(c.classCode)}">${escapeHtmlClient(c.classCode)}（${escapeHtmlClient(c.className)}）- 未簽 ${c.unsigned} 人</option>`).join("");
-        }
-
-        tDivFilter.addEventListener("change", () => {
-            populateTeacherClassDropdown();
-            renderTeacherSection();
-        });
-        tClassFilter.addEventListener("change", renderTeacherSection);
-        tStatusFilter.addEventListener("change", renderTeacherSection);
-
-        function getFilteredTeacherClasses() {
-            const div = tDivFilter.value;
-            const cls = tClassFilter.value;
-            return teacherData.classes.filter(c => {
-                if (div !== "ALL" && c.division !== div) return false;
-                if (cls !== "ALL" && c.classCode !== cls) return false;
-                return true;
-            });
-        }
-
-        function getFilteredTeacherStudents() {
-            const div = tDivFilter.value;
-            const cls = tClassFilter.value;
-            const st = tStatusFilter.value;
-            return teacherData.students.filter(s => {
-                if (div !== "ALL" && s.division !== div) return false;
-                if (cls !== "ALL" && s.classCode !== cls) return false;
-                if (st === "UNSIGNED" && s.signed) return false;
-                if (st === "SIGNED" && !s.signed) return false;
-                return true;
-            });
-        }
-
-        function renderTeacherSection() {
-            const st = teacherData.stats || {};
-            const pct = st.totalStudents > 0 ? Math.round((st.signedCount / st.totalStudents) * 100) : 0;
-            document.getElementById("teacher-stats").innerHTML = `
-        <div class="stat-card">
-          <div class="stat-label">全校在學應簽總數</div>
-          <div class="stat-value">${st.totalStudents || 0} <span style="font-size:0.85rem;">人</span></div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">已完成簽署（含紙本 ${st.paperCount || 0} 人）</div>
-          <div class="stat-value" style="color:#166534;">${st.signedCount || 0} <span style="font-size:0.85rem;">人 (${pct}%)</span></div>
-          <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">尚未簽署（待催繳）</div>
-          <div class="stat-value" style="color:#b45309;">${st.unsignedCount || 0} <span style="font-size:0.85rem;">人</span></div>
-        </div>
-      `;
-
-            const fClasses = getFilteredTeacherClasses();
-            const fStudents = getFilteredTeacherStudents();
-            document.getElementById("t-scope-label").textContent =
-                `範圍：${tClassFilter.value === "ALL" ? tDivFilter.options[tDivFilter.selectedIndex].text : tClassFilter.options[tClassFilter.selectedIndex].text.split("-")[0]}`;
-            document.getElementById("t-count-label").textContent =
-                `${tStatusFilter.options[tStatusFilter.selectedIndex].text}：共 ${fStudents.length} 人`;
-            document.getElementById("t-time-label").textContent = `查詢時間：${teacherData.generatedAt || ""}`;
-
-            const cTbody = document.getElementById("class-overview-tbody");
-            cTbody.innerHTML = fClasses.map(c => {
-                const rate = c.total > 0 ? Math.round((c.signed / c.total) * 100) : 0;
-                const unsignedHtml = c.unsigned > 0
-                    ? `<span class="badge-warn">${c.unsigned} 人未簽</span>`
-                    : `<span class="badge-ok">全班完成</span>`;
-                return `
-          <tr>
-            <td>${escapeHtmlClient(c.division)}</td>
-            <td><strong>${escapeHtmlClient(c.classCode)}</strong></td>
-            <td>${escapeHtmlClient(c.className)}</td>
-            <td>${c.total}</td>
-            <td>${c.signed}</td>
-            <td>${unsignedHtml}</td>
-            <td>${rate}%</td>
-          </tr>
-        `;
-            }).join("");
-
-            const sTbody = document.getElementById("teacher-student-tbody");
-            if (fStudents.length === 0) {
-                sTbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#166534;font-weight:600;">🎉 目前篩選範圍內無待催繳學生！</td></tr>';
-            } else {
-                sTbody.innerHTML = fStudents.map((s, idx) => `
-          <tr>
-            <td>${idx + 1}</td>
-            <td>${escapeHtmlClient(s.division)}</td>
-            <td>${escapeHtmlClient(s.classCode)}（${escapeHtmlClient(s.className)}）</td>
-            <td><strong>${escapeHtmlClient(s.seatNo)}</strong></td>
-            <td>${escapeHtmlClient(s.studentId || "—")}</td>
-            <td><strong>${escapeHtmlClient(s.studentName)}</strong></td>
-            <td>${formatConsentBadge(s.consentChoice)}</td>
-            <td>${escapeHtmlClient(s.signDate || "—")}</td>
-          </tr>
-        `).join("");
-            }
-
-            renderPerClassSlips(fClasses);
-        }
-
-        function renderPerClassSlips(targetClasses) {
-            const container = document.getElementById("per-class-slips-area");
-            const classesWithUnsigned = targetClasses.filter(c => c.unsigned > 0);
-            if (classesWithUnsigned.length === 0) {
-                container.innerHTML = '<div class="class-slip-page"><h3>🎉 所選範圍內所有班級皆已完成簽署！</h3></div>';
-                return;
-            }
-
-            const formUrl = new URL("./index.html", window.location.href).href;
-            container.innerHTML = classesWithUnsigned.map(c => {
-                const unsignedList = teacherData.students.filter(s => s.classCode === c.classCode && !s.signed);
-                const itemsHtml = unsignedList.map(s =>
-                    `<div class="slip-item"><strong>${escapeHtmlClient(s.seatNo)} 號</strong> ${escapeHtmlClient(s.studentName)}</div>`
-                ).join("");
-
-                return `
-          <div class="class-slip-page">
-            <h3>【${escapeHtmlClient(c.classCode)} ${escapeHtmlClient(c.className)}】Google 教育版帳號家長同意書 未簽署催繳通知單</h3>
-            <div style="font-size:0.88rem;color:#334155;margin-bottom:8px;">
-              統計時間：${escapeHtmlClient(teacherData.generatedAt)} ｜ 應簽：${c.total} 人 ｜ 已簽（含紙本）：${c.signed} 人 ｜ <strong>尚未簽署：${c.unsigned} 人</strong>
-            </div>
-            <div style="font-size:0.86rem;color:#475569;margin-bottom:10px;">
-              煩請導師協助轉知以下尚未完成簽署之學生家長前往線上簽署（網址：<code>${escapeHtmlClient(formUrl)}</code>），或領取空白紙本簽回：
-            </div>
-            <div class="slip-grid">${itemsHtml}</div>
-          </div>
-        `;
-            }).join("");
-        }
-
-        function triggerPrintMode(mode) {
-            const slipsArea = document.getElementById("per-class-slips-area");
-            document.body.classList.remove("print-mode-summary", "print-mode-slips", "print-mode-admin");
-            document.body.classList.add(mode);
-            if (mode === "print-mode-slips") slipsArea.style.display = "block";
-            window.print();
-            if (mode === "print-mode-slips") slipsArea.style.display = "none";
-            document.body.classList.remove(mode);
-        }
-
-        document.getElementById("print-summary-btn").addEventListener("click", () => triggerPrintMode("print-mode-summary"));
-        document.getElementById("print-slips-btn").addEventListener("click", () => triggerPrintMode("print-mode-slips"));
-
-        function copyUnsignedToClipboard(useMasked) {
-            const fClasses = getFilteredTeacherClasses().filter(c => c.unsigned > 0);
-            if (fClasses.length === 0) {
-                alert("目前所選班級已全數完成簽署，無待催繳名單！");
-                return;
-            }
-            const formUrl = new URL("./index.html", window.location.href).href;
-            const lines = ["【Google 教育版帳號家長同意書 尚未簽署提醒】"];
-            fClasses.forEach(c => {
-                const list = teacherData.students.filter(s => s.classCode === c.classCode && !s.signed);
-                const names = list.map(s => `${s.seatNo}號 ${useMasked ? s.maskedName : s.studentName}`).join("、");
-                lines.push(`📌 ${c.classCode}（${c.className}）待簽 ${list.length} 人：${names}`);
-            });
-            lines.push(`👉 線上簽署網址：${formUrl}（如不便線上簽署亦可向導師索取紙本）`);
-            const text = lines.join("\n");
-
-            navigator.clipboard.writeText(text).then(() => {
-                alert(useMasked ? "已複製「去識別化遮罩催繳名單」，可直接貼至班親會 LINE 群組！" : "已複製「完整姓名未簽名單」！");
-            }).catch(() => {
-                prompt("請手動複製以下文字：", text);
-            });
-        }
-
-        document.getElementById("copy-line-masked-btn").addEventListener("click", () => copyUnsignedToClipboard(true));
-        document.getElementById("copy-line-full-btn").addEventListener("click", () => copyUnsignedToClipboard(false));
-
-        // =========================================================================
-        // 第二區：資訊組管理後台邏輯（含紙本／轉出狀態快速登錄）
-        // =========================================================================
-        const aForm = document.getElementById("admin-unlock-form");
-        const aBtn = document.getElementById("admin-unlock-btn");
-        const aPassInput = document.getElementById("admin-passcode");
-        const aStatus = document.getElementById("admin-status");
-        const aWorkspace = document.getElementById("admin-workspace");
-        const flushQueueBtn = document.getElementById("flush-queue-btn");
-
-        const aChoiceFilter = document.getElementById("a-choice-filter");
-        const aClassFilter = document.getElementById("a-class-filter");
-
-        const opsClassSelect = document.getElementById("ops-class-select");
-        const opsStudentSelect = document.getElementById("ops-student-select");
-        const opsStatusSelect = document.getElementById("ops-status-select");
-        const opsSaveBtn = document.getElementById("ops-save-btn");
 
         function updateQueueLabel(cnt) {
             const n = Number(cnt || 0);
@@ -682,7 +367,7 @@
             aBtn.disabled = true;
             aBtn.textContent = "驗證與載入中...";
             try {
-                await fetchParentAdminData(code);
+                await fetchParentAdminData(code, true);
                 currentAdminCode = code;
                 aPassInput.value = "";
                 aWorkspace.style.display = "block";
@@ -691,27 +376,204 @@
                 aStatus.textContent = err.message;
             } finally {
                 aBtn.disabled = false;
-                aBtn.textContent = "驗證並載入資訊組管理後台";
+                aBtn.textContent = "驗證並載入管理資料";
             }
         });
 
-        async function fetchParentAdminData(code) {
+        async function fetchParentAdminData(code, resetFilters) {
             const res = await callGasApi({ action: "parent_admin_report", passcode: code });
             adminData = res;
             updateQueueLabel(res.pendingQueue);
-
-            // 同步刷新上方導師催繳看板
-            teacherData = res;
-            tWorkspace.style.display = "block";
-            initTeacherFilters();
-            renderTeacherSection();
-
-            aClassFilter.innerHTML = '<option value="ALL">全部班級</option>' +
-                (res.classes || []).map(c => `<option value="${escapeHtmlClient(c.classCode)}">${escapeHtmlClient(c.classCode)}（${escapeHtmlClient(c.className)}）</option>`).join("");
-
+            if (resetFilters) {
+                initFilters();
+            } else {
+                populateClassDropdown(classFilter.value);
+            }
             initPaperOpsDropdowns();
             renderCohortFolderHint();
-            renderAdminRecords();
+            renderWorkspace();
+        }
+
+        function initFilters() {
+            const divs = [];
+            (adminData.classes || []).forEach(c => {
+                if (!divs.includes(c.division)) divs.push(c.division);
+            });
+            divFilter.innerHTML = '<option value="ALL">全部學制</option>' +
+                divs.map(d => `<option value="${escapeHtmlClient(d)}">${escapeHtmlClient(d)}</option>`).join("");
+            populateClassDropdown("ALL");
+        }
+
+        function populateClassDropdown(keepVal) {
+            const div = divFilter.value;
+            const list = (adminData.classes || []).filter(c => div === "ALL" || c.division === div);
+            classFilter.innerHTML = '<option value="ALL">全部班級</option>' +
+                list.map(c => `<option value="${escapeHtmlClient(c.classCode)}">${escapeHtmlClient(c.classCode)}（${escapeHtmlClient(c.className)}）- 未簽 ${c.unsigned} 人</option>`).join("");
+            if (keepVal && list.some(c => c.classCode === keepVal)) {
+                classFilter.value = keepVal;
+            }
+        }
+
+        divFilter.addEventListener("change", () => {
+            populateClassDropdown("ALL");
+            renderWorkspace();
+        });
+        classFilter.addEventListener("change", renderWorkspace);
+        statusFilter.addEventListener("change", renderWorkspace);
+
+        function getFilteredClasses() {
+            const div = divFilter.value;
+            const cls = classFilter.value;
+            return (adminData.classes || []).filter(c => {
+                if (div !== "ALL" && c.division !== div) return false;
+                if (cls !== "ALL" && c.classCode !== cls) return false;
+                return true;
+            });
+        }
+
+        function getFilteredStudents() {
+            const div = divFilter.value;
+            const cls = classFilter.value;
+            const st = statusFilter.value;
+            return (adminData.students || []).filter(s => {
+                if (div !== "ALL" && s.division !== div) return false;
+                if (cls !== "ALL" && s.classCode !== cls) return false;
+                if (st === "UNSIGNED" && s.signed) return false;
+                if (st === "SIGNED" && !s.signed) return false;
+                if (st === "PAPER" && !s.isPaper) return false;
+                if (st === "DISAGREE" && s.consentChoice !== "不同意" && s.consentChoice !== "紙本不同意") return false;
+                return true;
+            });
+        }
+
+        function renderWorkspace() {
+            const st = adminData.stats || {};
+            const pct = st.totalStudents > 0 ? Math.round((st.signedCount / st.totalStudents) * 100) : 0;
+            document.getElementById("stats-cards").innerHTML = `
+        <div class="stat-card">
+          <div class="stat-label">全校在學應簽總數</div>
+          <div class="stat-value">${st.totalStudents || 0} <span style="font-size:0.85rem;">人</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">已完成簽署（含紙本 ${st.paperCount || 0} 人）</div>
+          <div class="stat-value" style="color:#166534;">${st.signedCount || 0} <span style="font-size:0.85rem;">人 (${pct}%)</span></div>
+          <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">尚未簽署（待催繳）</div>
+          <div class="stat-value" style="color:#b45309;">${st.unsignedCount || 0} <span style="font-size:0.85rem;">人</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">不同意開通（需控管帳號）</div>
+          <div class="stat-value" style="color:${(st.disagreedCount || 0) > 0 ? '#991b1b' : '#475569'};">${st.disagreedCount || 0} <span style="font-size:0.85rem;">人</span></div>
+        </div>
+      `;
+
+            const fClasses = getFilteredClasses();
+            const fStudents = getFilteredStudents();
+
+            document.getElementById("scope-label").textContent =
+                `範圍：${classFilter.value === "ALL" ? divFilter.options[divFilter.selectedIndex].text : classFilter.options[classFilter.selectedIndex].text.split("-")[0]}`;
+            document.getElementById("count-label").textContent =
+                `${statusFilter.options[statusFilter.selectedIndex].text}：共 ${fStudents.length} 人`;
+            document.getElementById("time-label").textContent = `統計時間：${adminData.generatedAt || ""}`;
+
+            // 各班統計表
+            const cTbody = document.getElementById("class-overview-tbody");
+            cTbody.innerHTML = fClasses.map(c => {
+                const rate = c.total > 0 ? Math.round((c.signed / c.total) * 100) : 0;
+                const unsignedHtml = c.unsigned > 0
+                    ? `<span class="badge-warn">${c.unsigned} 人未簽</span>`
+                    : `<span class="badge-ok">全班完成</span>`;
+                const disagreeHtml = c.disagreed > 0
+                    ? `<span class="badge-danger">${c.disagreed} 人</span>`
+                    : "0";
+                return `
+          <tr>
+            <td>${escapeHtmlClient(c.division)}</td>
+            <td><strong>${escapeHtmlClient(c.classCode)}</strong></td>
+            <td>${escapeHtmlClient(c.className)}</td>
+            <td>${c.total}</td>
+            <td>${c.signed}</td>
+            <td>${disagreeHtml}</td>
+            <td>${unsignedHtml}</td>
+            <td>${rate}%</td>
+          </tr>
+        `;
+            }).join("");
+
+            // 學生狀態明細表
+            const sTbody = document.getElementById("student-list-tbody");
+            if (fStudents.length === 0) {
+                sTbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#166534;font-weight:600;">目前篩選條件下無符合名單</td></tr>';
+            } else {
+                sTbody.innerHTML = fStudents.map((s, idx) => {
+                    let parentInfo = "—";
+                    if (s.isPaper) {
+                        parentInfo = s.consentChoice === "紙本不同意" ? "紙本親簽（電話詳紙本）" : "紙本親簽";
+                    } else if (s.signed) {
+                        const pName = s.parentName ? `${escapeHtmlClient(s.parentName)}（${escapeHtmlClient(s.relationship || "")}）` : "";
+                        const pPhone = s.parentPhone ? `<div style="color:#991b1b;font-weight:700;">📞 ${escapeHtmlClient(s.parentPhone)}</div>` : "";
+                        parentInfo = (pName + pPhone) || "—";
+                    }
+
+                    let pdfCell = "—";
+                    if (s.isPaper) {
+                        pdfCell = `<span class="badge-paper">紙本</span>`;
+                    } else if (s.signed) {
+                        pdfCell = String(s.pdfUrl || "").startsWith("https://")
+                            ? `<a href="${escapeHtmlClient(s.pdfUrl)}" target="_blank" rel="noopener noreferrer">檢視PDF</a>`
+                            : `<span style="color:#b45309;font-size:0.76rem;font-weight:600;">⏳ 產製中</span>`;
+                    }
+
+                    return `
+            <tr>
+              <td>${idx + 1}</td>
+              <td>${escapeHtmlClient(s.division)}</td>
+              <td>${escapeHtmlClient(s.classCode)}（${escapeHtmlClient(s.className)}）</td>
+              <td><strong>${escapeHtmlClient(s.seatNo)}</strong></td>
+              <td>${escapeHtmlClient(s.studentId || "—")}</td>
+              <td><strong>${escapeHtmlClient(s.studentName)}</strong></td>
+              <td>${formatConsentBadge(s.consentChoice)}</td>
+              <td class="no-print">${parentInfo}</td>
+              <td>${escapeHtmlClient(s.signDate || "—")}</td>
+              <td class="no-print" style="text-align:center;">${pdfCell}</td>
+            </tr>
+          `;
+                }).join("");
+            }
+
+            renderPerClassSlips(fClasses);
+        }
+
+        function renderPerClassSlips(targetClasses) {
+            const container = document.getElementById("per-class-slips-area");
+            const classesWithUnsigned = targetClasses.filter(c => c.unsigned > 0);
+            if (classesWithUnsigned.length === 0) {
+                container.innerHTML = '<div class="class-slip-page"><h3>🎉 所選範圍內所有班級皆已完成簽署！</h3></div>';
+                return;
+            }
+
+            const formUrl = new URL("./index.html", window.location.href).href;
+            container.innerHTML = classesWithUnsigned.map(c => {
+                const unsignedList = (adminData.students || []).filter(s => s.classCode === c.classCode && !s.signed);
+                const itemsHtml = unsignedList.map(s =>
+                    `<div class="slip-item"><strong>${escapeHtmlClient(s.seatNo)} 號</strong> ${escapeHtmlClient(s.studentName)}</div>`
+                ).join("");
+
+                return `
+          <div class="class-slip-page">
+            <h3>【${escapeHtmlClient(c.classCode)} ${escapeHtmlClient(c.className)}】Google 教育版帳號家長同意書 未簽署催繳通知單</h3>
+            <div style="font-size:0.88rem;color:#334155;margin-bottom:8px;">
+              統計時間：${escapeHtmlClient(adminData.generatedAt)} ｜ 應簽：${c.total} 人 ｜ 已簽（含紙本）：${c.signed} 人 ｜ <strong>尚未簽署：${c.unsigned} 人</strong>
+            </div>
+            <div style="font-size:0.86rem;color:#475569;margin-bottom:10px;">
+              煩請導師協助轉知以下尚未完成簽署之學生家長前往線上簽署（網址：<code>${escapeHtmlClient(formUrl)}</code>），或領取空白紙本簽回後交予資訊組：
+            </div>
+            <div class="slip-grid">${itemsHtml}</div>
+          </div>
+        `;
+            }).join("");
         }
 
         function renderCohortFolderHint() {
@@ -773,7 +635,7 @@
                     seatNo: seat,
                     newStatus: newSt
                 });
-                await fetchParentAdminData(currentAdminCode);
+                await fetchParentAdminData(currentAdminCode, false);
             } catch (err) {
                 alert("狀態更新失敗：" + err.message);
             } finally {
@@ -782,84 +644,48 @@
             }
         });
 
-        function getFilteredAdminRecords() {
-            const mode = aChoiceFilter.value;
-            const cls = aClassFilter.value;
-            return (adminData.records || []).filter(r => {
-                if (cls !== "ALL" && r.classCode !== cls) return false;
-                if (mode === "LATEST_ALL" && !r.isLatest) return false;
-                if (mode === "DISAGREE_ONLY" && (!r.isLatest || r.consentChoice !== "不同意")) return false;
-                if (mode === "PAPER_ONLY" && (!r.isLatest || !r.isPaper)) return false;
-                if (mode === "AGREE_ONLY" && (!r.isLatest || r.consentChoice !== "同意")) return false;
-                return true;
-            });
+        function triggerPrintMode(mode) {
+            const slipsArea = document.getElementById("per-class-slips-area");
+            document.body.classList.remove("print-mode-summary", "print-mode-slips");
+            document.body.classList.add(mode);
+            if (mode === "print-mode-slips") slipsArea.style.display = "block";
+            window.print();
+            if (mode === "print-mode-slips") slipsArea.style.display = "none";
+            document.body.classList.remove(mode);
         }
 
-        function renderAdminRecords() {
-            const list = getFilteredAdminRecords();
-            document.getElementById("a-scope-label").textContent =
-                `篩選：${aChoiceFilter.options[aChoiceFilter.selectedIndex].text}`;
-            document.getElementById("a-count-label").textContent = `筆數：共 ${list.length} 筆`;
-            document.getElementById("a-time-label").textContent = `製表時間：${adminData.generatedAt || ""}`;
+        document.getElementById("print-summary-btn").addEventListener("click", () => triggerPrintMode("print-mode-summary"));
+        document.getElementById("print-slips-btn").addEventListener("click", () => triggerPrintMode("print-mode-slips"));
 
-            const tbody = document.getElementById("admin-records-tbody");
-            if (list.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#64748b;">目前篩選條件下無簽署紀錄</td></tr>';
+        document.getElementById("copy-line-masked-btn").addEventListener("click", () => {
+            const fClasses = getFilteredClasses().filter(c => c.unsigned > 0);
+            if (fClasses.length === 0) {
+                alert("目前所選班級已全數完成簽署，無待催繳名單！");
                 return;
             }
+            const formUrl = new URL("./index.html", window.location.href).href;
+            const lines = ["【Google 教育版帳號家長同意書 尚未簽署提醒】"];
+            fClasses.forEach(c => {
+                const list = (adminData.students || []).filter(s => s.classCode === c.classCode && !s.signed);
+                const names = list.map(s => `${s.seatNo}號 ${s.maskedName}`).join("、");
+                lines.push(`📌 ${c.classCode}（${c.className}）待簽 ${list.length} 人：${names}`);
+            });
+            lines.push(`👉 線上簽署網址：${formUrl}（如不便線上簽署亦可向導師索取紙本）`);
+            const text = lines.join("\n");
 
-            tbody.innerHTML = list.map((r, i) => {
-                let choiceBadge = r.consentChoice === "不同意"
-                    ? `<span class="badge-danger">不同意</span>`
-                    : `<span class="badge-ok">同意</span>`;
-                if (r.isPaper) {
-                    choiceBadge = r.consentChoice === "不同意"
-                        ? `<span class="badge-danger">紙本不同意</span>`
-                        : `<span class="badge-paper">紙本同意</span>`;
-                }
-
-                let pdfHtml = "";
-                if (r.isPaper) {
-                    pdfHtml = `<span class="badge-paper">📄 紙本歸檔</span>`;
-                } else if (String(r.pdfUrl || "").startsWith("https://")) {
-                    pdfHtml = `<a class="no-print" href="${escapeHtmlClient(r.pdfUrl)}" target="_blank" rel="noopener noreferrer">檢視PDF</a><span class="print-only-inline">✓</span>`;
-                } else {
-                    pdfHtml = `<span style="color:#b45309;font-size:0.76rem;font-weight:600;">⏳ 產製中</span>`;
-                }
-
-                const latestNote = r.isLatest ? "" : `<div style="font-size:0.72rem;color:#64748b;">（舊筆已覆蓋）</div>`;
-                const parentDisplay = r.isPaper
-                    ? "紙本親簽"
-                    : `${escapeHtmlClient(r.parentName)}（${escapeHtmlClient(r.relationship)}）`;
-
-                return `
-          <tr>
-            <td style="text-align:center;">${i + 1}</td>
-            <td><code>${escapeHtmlClient(r.serialNo)}</code>${latestNote}</td>
-            <td>${escapeHtmlClient(r.timestamp)}</td>
-            <td>${escapeHtmlClient(r.classCode)} / ${escapeHtmlClient(r.seatNo)}</td>
-            <td><strong>${escapeHtmlClient(r.studentName)}</strong></td>
-            <td>${escapeHtmlClient(r.studentId || "—")}</td>
-            <td>${parentDisplay}</td>
-            <td>${choiceBadge}</td>
-            <td>${escapeHtmlClient(r.parentPhone || "—")}</td>
-            <td style="text-align:center;">${pdfHtml}</td>
-          </tr>
-        `;
-            }).join("");
-        }
-
-        aChoiceFilter.addEventListener("change", renderAdminRecords);
-        aClassFilter.addEventListener("change", renderAdminRecords);
-
-        document.getElementById("print-admin-btn").addEventListener("click", () => triggerPrintMode("print-mode-admin"));
+            navigator.clipboard.writeText(text).then(() => {
+                alert("已複製「去識別化遮罩催繳名單」，可轉傳導師貼至班親群組！");
+            }).catch(() => {
+                prompt("請手動複製以下文字：", text);
+            });
+        });
 
         flushQueueBtn.addEventListener("click", async () => {
             flushQueueBtn.disabled = true;
             flushQueueBtn.textContent = "⏳ 正在產製 PDF...";
             try {
                 const res = await callGasApi({ action: "flush_queue", passcode: currentAdminCode });
-                await fetchParentAdminData(currentAdminCode);
+                await fetchParentAdminData(currentAdminCode, false);
                 alert(`已完成產製 ${res.processed} 份 PDF（剩餘待處理：${res.remaining} 份）。`);
             } catch (err) {
                 alert("執行失敗：" + err.message);
@@ -868,54 +694,43 @@
             }
         });
 
-        function downloadCsv(filename, headers, rowsData) {
+        document.getElementById("export-roster-csv-btn").addEventListener("click", () => {
             const esc = (v) => {
                 let s = String(v === undefined || v === null ? "" : v).replace(/"/g, '""');
                 if (/^[=+\-@]/.test(s)) s = "'" + s;
                 return `"${s}"`;
             };
-            const lines = [headers.map(esc).join(",")];
-            rowsData.forEach(row => lines.push(row.map(esc).join(",")));
-            const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+            const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+            const headers = [
+                "入學屆別", "預計畢業年份", "學制", "班級代碼", "班級名稱", "座號", "學號", "學生姓名",
+                "名冊在籍/紙本狀態", "最新有效意願", "家長姓名", "關係", "不同意聯絡電話", "最後簽署時間", "PDF歸檔連結"
+            ];
+            const activeMap = {};
+            (adminData.students || []).forEach(s => { activeMap[s.classCode + "_" + s.seatNo] = s; });
+
+            const rows = (adminData.allRoster || []).map(r => {
+                const s = activeMap[r.classCode + "_" + r.seatNo];
+                return [
+                    r.cohort, r.gradYear, r.division, r.classCode, r.className, r.seatNo, r.studentId, r.studentName,
+                    r.rawStatus || "在學",
+                    s ? s.consentChoice : `免簽（${r.rawStatus}）`,
+                    s ? (s.parentName || "") : "",
+                    s ? (s.relationship || "") : "",
+                    s ? (s.parentPhone || "") : "",
+                    s ? (s.signDate || "") : "",
+                    s ? (s.pdfUrl || "") : ""
+                ].map(esc).join(",");
+            });
+
+            const blob = new Blob(["\uFEFF" + [headers.map(esc).join(","), ...rows].join("\r\n")], { type: "text/csv;charset=utf-8;" });
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
-            a.download = filename;
+            a.download = `全校學生Google帳號開通狀態總表_${dateTag}.csv`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-        }
-
-        document.getElementById("export-roster-csv-btn").addEventListener("click", () => {
-            const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-            const headers = ["入學屆別", "預計畢業年份", "學制", "班級代碼", "班級名稱", "座號", "學號", "學生姓名", "名冊在籍/紙本狀態", "最新有效簽署狀態", "最後簽署/登錄時間"];
-            const activeMap = {};
-            (adminData.students || []).forEach(s => { activeMap[s.classCode + "_" + s.seatNo] = s; });
-            const rows = (adminData.allRoster || []).map(r => {
-                const activeStu = activeMap[r.classCode + "_" + r.seatNo];
-                return [
-                    r.cohort, r.gradYear, r.division, r.classCode, r.className, r.seatNo, r.studentId, r.studentName,
-                    r.rawStatus || "在學",
-                    activeStu ? activeStu.consentChoice : `免簽（${r.rawStatus}）`,
-                    activeStu ? activeStu.signDate : ""
-                ];
-            });
-            downloadCsv(`全校學生Google帳號同意書狀態總表_${dateTag}.csv`, headers, rows);
-        });
-
-        document.getElementById("export-records-csv-btn").addEventListener("click", () => {
-            const list = getFilteredAdminRecords();
-            if (list.length === 0) {
-                alert("目前篩選條件下無資料可匯出！");
-                return;
-            }
-            const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-            const headers = ["序號", "流水號/來源", "簽署時間", "入學屆別", "預計畢業年份", "學制", "班級代碼", "班級名稱", "座號", "學號", "學生姓名", "家長姓名", "關係", "同意狀態", "簽署管道", "不同意聯絡電話", "是否最新有效", "PDF歸檔連結"];
-            const rows = list.map((r, i) => [
-                i + 1, r.serialNo, r.timestamp, r.cohort, r.gradYear, r.division, r.classCode, r.className, r.seatNo, r.studentId, r.studentName, r.parentName, r.relationship, r.consentChoice, r.isPaper ? "紙本歸檔" : "線上簽署", r.parentPhone, r.isLatest ? "是" : "舊筆已覆蓋", r.pdfUrl
-            ]);
-            downloadCsv(`家長同意書簽署明細_${dateTag}.csv`, headers, rows);
         });
     </script>
 </body>
