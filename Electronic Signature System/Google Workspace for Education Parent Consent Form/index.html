@@ -1,93 +1,263 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Google Workspace for Education 家長同意書｜線上簽署</title>
+  <title>Google 教育版帳號家長同意書｜線上簽署</title>
   <link rel="stylesheet" href="../assets/style.css" />
+  <style>
+    .form-grid,
+    .form-group {
+      min-width: 0;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      font-size: 16px;
+      min-height: 44px;
+    }
+
+    .terms-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      font-size: 0.92rem;
+      line-height: 1.65;
+      color: #1e293b;
+    }
+
+    .terms-card h3 {
+      margin: 0 0 8px 0;
+      font-size: 1rem;
+      color: var(--primary);
+    }
+
+    .terms-card ol {
+      margin: 6px 0 0 0;
+      padding-left: 20px;
+    }
+
+    .terms-card li {
+      margin-bottom: 6px;
+    }
+
+    .student-verify-box {
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: #1e3a8a;
+      font-size: 0.95rem;
+      line-height: 1.55;
+      display: none;
+    }
+
+    .signed-hint-tag {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .consent-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .consent-radio-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .consent-radio-card:has(input:checked) {
+      border-color: var(--primary);
+      background: #f8fafc;
+    }
+
+    .consent-radio-card input[type="radio"] {
+      width: 20px;
+      height: 20px;
+      min-height: 20px;
+      margin-top: 2px;
+      flex: 0 0 auto;
+    }
+
+    .disagree-phone-box {
+      display: none;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+    }
+
+    .sig-canvas-box {
+      position: relative;
+      width: 100%;
+      height: 200px;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow: hidden;
+    }
+
+    .sig-canvas-box canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: crosshair;
+    }
+
+    @media (max-width: 720px) {
+      .container {
+        padding: 12px;
+      }
+
+      .card {
+        padding: 18px 14px;
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .sig-canvas-box {
+        height: 215px;
+      }
+    }
+  </style>
 </head>
+
 <body>
   <div class="container">
     <div class="card">
-      <h1>Google Workspace for Education 家長同意書</h1>
-      <div class="subtitle">Parent / Guardian Consent Form ｜ 簽署日期：<span class="js-today-date"></span></div>
+      <a class="back-link" href="../index.html">← 返回電子簽名系統首頁</a>
+      <span class="header-badge"><span class="js-school-name">本校</span> 數位學習帳號授權</span>
+      <h1><span class="js-school-name">本校</span> Google 教育版帳號家長同意書</h1>
+      <div class="subtitle">適用對象：學生家長／法定代理人線上簽署（請先選擇貴子弟之學制、班級與座號核對身分）</div>
 
-      <div class="terms-box">
-        <strong>親愛的家長／法定代理人您好，為推動數位學習與課堂協作，請詳閱本校 Google 教育版帳號使用說明：</strong>
+      <div class="terms-card">
+        <h3>📋 Google Workspace for Education 帳號服務與個資保護說明</h3>
+        <p style="margin:0 0 6px 0;">為推動數位學習與線上課程協作，本校提供每位學生專屬之 Google 教育版帳號。請家長詳閱以下授權範圍：</p>
         <ol>
-          <li><strong>核心服務（Core Services）：</strong>包含 Gmail、Google 雲端硬碟、Google Classroom、文件／試算表／簡報及 Google Meet 等工具。核心服務不含廣告，亦不會將學生個人資料用於廣告剖析。</li>
-          <li><strong>附加服務（Additional Services）：</strong>為配合課程查詢與教學活動需要，學校得開放部分附加服務（如 YouTube 教學影片觀看、Google 地圖、Blogger 等）作為課堂教學輔助。</li>
-          <li><strong>帳號安全與管理規範：</strong>本帳號僅供學生學習與教育目的使用；學生畢業或轉學離校後，帳號將依本校帳號管理辦法停用或刪除。</li>
+          <li><strong>核心服務（Core Services）：</strong>包含 Gmail、Google 雲端硬碟、Classroom、文件／試算表／簡報及 Meet
+            等教學工具；核心服務不含商業廣告，亦不會將學生資料用於廣告剖析。</li>
+          <li><strong>附加服務（Additional Services）：</strong>為配合課程查詢與多元教學需要，一併授權開放部分附加服務（如 YouTube 教學影片觀看、Google
+            地圖、地球、Blogger 等）作為課堂輔助工具。</li>
+          <li><strong>帳號管理與保存期限：</strong>本帳號僅供學生學習及教育目的使用；學生畢業離校後，帳號與本同意書電子檔將依本校規定自動定期銷毀。</li>
         </ol>
+      </div>
+
+      <div id="roster-loading-banner" class="status-banner"
+        style="display:block;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;margin-bottom:16px;">
+        ⏳ 正在連線載入班級與座號名冊，請稍候...
       </div>
 
       <form id="parent-consent-form">
         <div class="form-grid">
           <div class="form-group">
-            <label for="className">學生班級<span class="req">*</span></label>
-            <input type="text" id="className" name="className" placeholder="例：701 或 三年甲班" required />
+            <label for="divisionSelect">學制<span class="req">*</span></label>
+            <select id="divisionSelect" required disabled>
+              <option value="">載入名冊中...</option>
+            </select>
           </div>
 
           <div class="form-group">
-            <label for="seatNo">座號<span class="req">*</span></label>
-            <input type="text" id="seatNo" name="seatNo" placeholder="例：05" required />
+            <label for="classSelect">班級<span class="req">*</span></label>
+            <select id="classSelect" required disabled>
+              <option value="">請先選擇學制</option>
+            </select>
           </div>
 
           <div class="form-group">
-            <label for="studentName">學生姓名<span class="req">*</span></label>
-            <input type="text" id="studentName" name="studentName" placeholder="請輸入學生姓名" required />
+            <label for="seatSelect">座號<span class="req">*</span></label>
+            <select id="seatSelect" required disabled>
+              <option value="">請先選擇班級</option>
+            </select>
           </div>
 
           <div class="form-group">
-            <label for="studentId">學號或學校帳號（選填）</label>
-            <input type="text" id="studentId" name="studentId" placeholder="例：s113001" />
-          </div>
-
-          <div class="form-group">
-            <label for="parentName">家長／法定代理人姓名<span class="req">*</span></label>
-            <input type="text" id="parentName" name="parentName" placeholder="請輸入簽署家長姓名" required />
-          </div>
-
-          <div class="form-group">
-            <label for="relationship">與學生關係<span class="req">*</span></label>
+            <label for="relationship">簽署人與學生關係<span class="req">*</span></label>
             <select id="relationship" name="relationship" required>
               <option value="父親">父親</option>
               <option value="母親">母親</option>
               <option value="法定監護人">法定監護人</option>
-              <option value="其他親屬">其他親屬</option>
+              <option value="其他法定代理人">其他法定代理人</option>
             </select>
           </div>
 
-          <div class="form-group">
-            <label for="contactInfo">家長聯絡電話或 Email（選填）</label>
-            <input type="text" id="contactInfo" name="contactInfo" placeholder="方便帳號異常時聯繫確認" />
+          <div class="form-group full">
+            <div id="student-verify-box" class="student-verify-box"></div>
           </div>
 
-          <div class="form-group">
-            <label for="consentChoice">授權同意選項<span class="req">*</span></label>
-            <select id="consentChoice" name="consentChoice" required>
-              <option value="同意啟用核心服務與教學附加服務">同意啟用核心服務與教學附加服務</option>
-              <option value="僅同意啟用 Google 核心教學服務">僅同意啟用 Google 核心教學服務</option>
-            </select>
+          <div class="form-group full">
+            <label for="parentName">家長／法定代理人姓名<span class="req">*</span></label>
+            <input type="text" id="parentName" name="parentName" placeholder="請輸入家長或法定代理人真實姓名" required />
+          </div>
+
+          <div class="form-group full">
+            <label>家長簽署意願<span class="req">*</span></label>
+            <div class="consent-options">
+              <label class="consent-radio-card">
+                <input type="radio" name="consentChoice" value="同意" checked />
+                <div>
+                  <strong>同意開啟並授權使用本校 Google 教育版帳號</strong>
+                  <div style="font-size:0.84rem;color:var(--muted);margin-top:2px;">包含上述核心服務及教學所需之附加服務（免填聯絡電話）。</div>
+                </div>
+              </label>
+
+              <label class="consent-radio-card">
+                <input type="radio" name="consentChoice" value="不同意" />
+                <div>
+                  <strong style="color:#991b1b;">不同意申請／使用本校 Google 教育版帳號</strong>
+                  <div style="font-size:0.84rem;color:var(--muted);margin-top:2px;">點選不同意者請於下方留下聯絡電話，俾利導師或資訊組與您聯繫替代教學安排。
+                  </div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group full disagree-phone-box" id="disagree-phone-wrap">
+            <label for="parentPhone" style="color:#991b1b;">家長聯絡手機／電話（勾選不同意時必填）<span class="req">*</span></label>
+            <input type="tel" id="parentPhone" name="parentPhone" placeholder="例：0912-345678" />
           </div>
         </div>
 
-        <label class="checkbox-row">
-          <input type="checkbox" id="agreeCheck" required />
-          <span>本人已詳閱上述說明，確認授權貴校為貴子弟啟用並管理 Google Workspace for Education 教育版帳號。</span>
-        </label>
-
-        <div class="sig-wrapper">
+        <div class="sig-wrapper" style="margin-top:16px;">
           <div class="sig-header">
-            <label>家長／法定代理人手寫簽名（請以手指、觸控筆或滑鼠簽署）<span class="req">*</span></label>
+            <label>家長／法定代理人親筆簽名<span class="req">*</span></label>
             <button type="button" id="clear-sig-btn" class="btn btn-outline">清除重簽</button>
           </div>
           <div class="sig-canvas-box">
-            <canvas id="signature-pad"></canvas>
+            <canvas id="parent-signature-pad"></canvas>
           </div>
         </div>
 
-        <button type="submit" id="submit-btn" class="btn btn-primary">確認送出家長同意書</button>
+        <button type="submit" id="submit-btn" class="btn btn-primary" style="margin-top:18px;"
+          disabled>確認送出家長同意書</button>
         <div id="status-box" class="status-banner"></div>
       </form>
     </div>
@@ -95,20 +265,353 @@
 
   <script src="../assets/signature.js"></script>
   <script>
-    setupSignatureForm({
-      formId: "parent-consent-form",
-      formType: "parent_consent",
-      buildPayload: (form) => ({
-        className: form.className.value.trim(),
-        seatNo: form.seatNo.value.trim(),
-        studentName: form.studentName.value.trim(),
-        studentId: form.studentId.value.trim(),
-        parentName: form.parentName.value.trim(),
-        relationship: form.relationship.value.trim(),
-        contactInfo: form.contactInfo.value.trim(),
-        consentChoice: form.consentChoice.value.trim()
-      })
+    let rosterStudents = [];
+
+    const loadingBanner = document.getElementById("roster-loading-banner");
+    const divisionSelect = document.getElementById("divisionSelect");
+    const classSelect = document.getElementById("classSelect");
+    const seatSelect = document.getElementById("seatSelect");
+    const verifyBox = document.getElementById("student-verify-box");
+    const submitBtn = document.getElementById("submit-btn");
+    const statusBox = document.getElementById("status-box");
+    const disagreeWrap = document.getElementById("disagree-phone-wrap");
+    const parentPhoneInput = document.getElementById("parentPhone");
+
+    // 載入在學學生連動名冊
+    async function loadPublicRoster() {
+      try {
+        const res = await callGasApi({ action: "parent_roster_public" });
+        rosterStudents = res.students || [];
+        if (rosterStudents.length === 0) {
+          loadingBanner.style.background = "#fef3c7";
+          loadingBanner.style.color = "#92400e";
+          loadingBanner.textContent = "目前系統尚未匯入本學年度新生名冊，請待資訊組開放後再行簽署。";
+          return;
+        }
+        loadingBanner.style.display = "none";
+        populateDivisions();
+        divisionSelect.disabled = false;
+        submitBtn.disabled = false;
+      } catch (err) {
+        loadingBanner.style.background = "#fef2f2";
+        loadingBanner.style.color = "#991b1b";
+        loadingBanner.textContent = "名冊載入失敗：" + err.message;
+      }
+    }
+
+    function populateDivisions() {
+      const divisions = [];
+      rosterStudents.forEach(s => {
+        if (!divisions.includes(s.division)) divisions.push(s.division);
+      });
+      divisionSelect.innerHTML = '<option value="">請選擇學制...</option>' +
+        divisions.map(d => `<option value="${escapeHtmlClient(d)}">${escapeHtmlClient(d)}</option>`).join("");
+
+      if (divisions.length === 1) {
+        divisionSelect.value = divisions[0];
+        populateClasses();
+      }
+    }
+
+    function populateClasses() {
+      const div = divisionSelect.value;
+      verifyBox.style.display = "none";
+      seatSelect.innerHTML = '<option value="">請先選擇班級</option>';
+      seatSelect.disabled = true;
+
+      if (!div) {
+        classSelect.innerHTML = '<option value="">請先選擇學制</option>';
+        classSelect.disabled = true;
+        return;
+      }
+
+      const classMap = new Map();
+      rosterStudents.filter(s => s.division === div).forEach(s => {
+        if (!classMap.has(s.classCode)) {
+          classMap.set(s.classCode, s.className);
+        }
+      });
+
+      const options = Array.from(classMap.entries()).map(([code, name]) => {
+        const label = (name && name !== code) ? `${code}（${name}）` : code;
+        return `<option value="${escapeHtmlClient(code)}">${escapeHtmlClient(label)}</option>`;
+      });
+
+      classSelect.innerHTML = '<option value="">請選擇班級...</option>' + options.join("");
+      classSelect.disabled = false;
+    }
+
+    function populateSeats() {
+      const code = classSelect.value;
+      verifyBox.style.display = "none";
+      if (!code) {
+        seatSelect.innerHTML = '<option value="">請先選擇班級</option>';
+        seatSelect.disabled = true;
+        return;
+      }
+
+      const seats = rosterStudents.filter(s => s.classCode === code);
+      seatSelect.innerHTML = '<option value="">請選擇座號...</option>' +
+        seats.map(s => {
+          const tag = s.hasSigned ? "（已簽署）" : "";
+          return `<option value="${escapeHtmlClient(s.seatNo)}">${escapeHtmlClient(s.seatNo)} 號 - ${escapeHtmlClient(s.maskedName)} ${tag}</option>`;
+        }).join("");
+      seatSelect.disabled = false;
+    }
+
+    function updateVerifyBanner() {
+      const code = classSelect.value;
+      const seat = seatSelect.value;
+      if (!code || !seat) {
+        verifyBox.style.display = "none";
+        return;
+      }
+      const stu = rosterStudents.find(s => s.classCode === code && s.seatNo === seat);
+      if (!stu) {
+        verifyBox.style.display = "none";
+        return;
+      }
+
+      const idHint = stu.studentIdTail ? ` ｜ 學號末三碼：<strong>...${escapeHtmlClient(stu.studentIdTail)}</strong>` : "";
+      const signedNotice = stu.hasSigned
+        ? `<div><span class="signed-hint-tag">✓ 系統已有簽署紀錄（如欲變更意願，重新送出即可覆蓋更新）</span></div>`
+        : "";
+
+      verifyBox.innerHTML = `
+        <div>請核對貴子弟資料：<strong>${escapeHtmlClient(stu.classCode)}（${escapeHtmlClient(stu.className)}） ${escapeHtmlClient(stu.seatNo)} 號 ${escapeHtmlClient(stu.maskedName)}</strong>${idHint}</div>
+        ${signedNotice}
+      `;
+      verifyBox.style.display = "block";
+    }
+
+    divisionSelect.addEventListener("change", populateClasses);
+    classSelect.addEventListener("change", populateSeats);
+    seatSelect.addEventListener("change", updateVerifyBanner);
+
+    // 同意／不同意 條件式電話欄位切換
+    document.querySelectorAll('input[name="consentChoice"]').forEach(radio => {
+      radio.addEventListener("change", () => {
+        const isDisagree = document.querySelector('input[name="consentChoice"]:checked').value === "不同意";
+        disagreeWrap.style.display = isDisagree ? "block" : "none";
+        parentPhoneInput.required = isDisagree;
+        if (!isDisagree) parentPhoneInput.value = "";
+      });
     });
+
+    // 防飄移觸控簽名板
+    function initPad(canvasId, clearBtnId) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext("2d");
+      let activePointerId = null;
+      let hasStroke = false;
+      let cssWidth = 0;
+      let cssHeight = 0;
+
+      function applyStrokeStyle() {
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#0f172a";
+      }
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        const nextW = Math.max(1, Math.round(rect.width));
+        const nextH = Math.max(1, Math.round(rect.height));
+        if (nextW === cssWidth && nextH === cssHeight && canvas.width > 0) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        let prevDataUrl = null;
+        if (hasStroke && canvas.width > 0 && canvas.height > 0) {
+          prevDataUrl = canvas.toDataURL("image/png");
+        }
+
+        cssWidth = nextW;
+        cssHeight = nextH;
+        canvas.width = Math.round(cssWidth * dpr);
+        canvas.height = Math.round(cssHeight * dpr);
+
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        applyStrokeStyle();
+
+        if (prevDataUrl) {
+          const img = new Image();
+          img.onload = () => {
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
+            applyStrokeStyle();
+          };
+          img.src = prevDataUrl;
+        }
+      }
+
+      resize();
+      if (typeof ResizeObserver !== "undefined") {
+        const ro = new ResizeObserver(() => resize());
+        ro.observe(canvas.parentElement || canvas);
+      } else {
+        window.addEventListener("resize", resize);
+      }
+
+      function getPoint(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: Math.max(0, Math.min(rect.width, e.clientX - rect.left)),
+          y: Math.max(0, Math.min(rect.height, e.clientY - rect.top))
+        };
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        e.preventDefault();
+        resize();
+        activePointerId = e.pointerId;
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
+        const p = getPoint(e);
+        hasStroke = true;
+        applyStrokeStyle();
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (activePointerId !== e.pointerId) return;
+        e.preventDefault();
+        const p = getPoint(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      });
+
+      function finishPointer(e) {
+        if (activePointerId !== e.pointerId) return;
+        e.preventDefault();
+        activePointerId = null;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (_) { }
+      }
+
+      canvas.addEventListener("pointerup", finishPointer);
+      canvas.addEventListener("pointercancel", finishPointer);
+
+      function clearCanvas() {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+        applyStrokeStyle();
+        hasStroke = false;
+        activePointerId = null;
+      }
+
+      document.getElementById(clearBtnId).addEventListener("click", clearCanvas);
+
+      return {
+        isEmpty: () => !hasStroke,
+        toDataUrl: () => canvas.toDataURL("image/png"),
+        clear: clearCanvas
+      };
+    }
+
+    const parentPad = initPad("parent-signature-pad", "clear-sig-btn");
+
+    function openSuccessModal(res) {
+      const old = document.getElementById("parent-success-modal");
+      if (old) old.remove();
+
+      const overlay = document.createElement("div");
+      overlay.id = "parent-success-modal";
+      overlay.className = "modal-overlay";
+      overlay.innerHTML = `
+        <div class="modal-box" role="dialog" aria-modal="true" style="max-width:420px;text-align:center;">
+          <h2 class="modal-title">家長同意書簽署完成</h2>
+          <p style="margin:10px 0 16px;color:var(--muted);line-height:1.6;">
+            簽署意願：<strong>${escapeHtmlClient(res.consentChoice || "同意")}</strong><br>
+            簽署流水號：<strong>${escapeHtmlClient(res.serialNo || "")}</strong><br>
+            感謝您的配合，系統已建檔完成！
+          </p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <a class="btn btn-primary" style="width:auto;text-decoration:none;" href="../index.html">返回電子簽名系統</a>
+            <button type="button" class="btn btn-outline" style="width:auto;" id="close-parent-success">留在簽署頁</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      document.getElementById("close-parent-success").addEventListener("click", () => overlay.remove());
+      overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+    }
+
+    const form = document.getElementById("parent-consent-form");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      statusBox.className = "status-banner";
+
+      const classCode = classSelect.value;
+      const seatNo = seatSelect.value;
+      const parentName = document.getElementById("parentName").value.trim();
+      const relationship = document.getElementById("relationship").value;
+      const consentChoice = document.querySelector('input[name="consentChoice"]:checked').value;
+      const parentPhone = parentPhoneInput.value.trim();
+
+      if (!classCode || !seatNo) {
+        statusBox.className = "status-banner error";
+        statusBox.textContent = "請先選擇學生所屬班級與座號。";
+        return;
+      }
+      if (consentChoice === "不同意" && !parentPhone) {
+        statusBox.className = "status-banner error";
+        statusBox.textContent = "點選「不同意」時，請填寫家長聯絡電話。";
+        parentPhoneInput.focus();
+        return;
+      }
+      if (parentPad.isEmpty()) {
+        statusBox.className = "status-banner error";
+        statusBox.textContent = "請先於下方簽名框完成家長／法定代理人親筆簽名。";
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "送出中...";
+
+      try {
+        const res = await callGasApi({
+          formType: "parent_consent",
+          classCode: classCode,
+          seatNo: seatNo,
+          parentName: parentName,
+          relationship: relationship,
+          consentChoice: consentChoice,
+          parentPhone: consentChoice === "不同意" ? parentPhone : "",
+          signatureDataUrl: parentPad.toDataUrl()
+        });
+
+        const stu = rosterStudents.find(s => s.classCode === classCode && s.seatNo === seatNo);
+        if (stu) stu.hasSigned = true;
+
+        statusBox.className = "status-banner success";
+        statusBox.textContent = `簽署成功！流水號：${res.serialNo}`;
+        form.reset();
+        disagreeWrap.style.display = "none";
+        parentPhoneInput.required = false;
+        verifyBox.style.display = "none";
+        parentPad.clear();
+        populateDivisions();
+        openSuccessModal(res);
+      } catch (err) {
+        statusBox.className = "status-banner error";
+        statusBox.textContent = "送出失敗：" + err.message;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "確認送出家長同意書";
+      }
+    });
+
+    document.addEventListener("DOMContentLoaded", loadPublicRoster);
   </script>
 </body>
+
 </html>
