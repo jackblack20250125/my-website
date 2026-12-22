@@ -154,7 +154,6 @@
 <body>
   <div class="container">
     <div class="card">
-      <a class="back-link" href="../index.html">← 返回電子簽名系統首頁</a>
       <span class="header-badge"><span class="js-school-name">本校</span> 數位學習帳號授權</span>
       <h1><span class="js-school-name">本校</span> Google 教育版帳號家長同意書</h1>
       <div class="subtitle">適用對象：學生家長／法定代理人線上簽署（請先選擇貴子弟之學制、班級與座號核對身分）</div>
@@ -277,7 +276,6 @@
     const disagreeWrap = document.getElementById("disagree-phone-wrap");
     const parentPhoneInput = document.getElementById("parentPhone");
 
-    // 載入在學學生連動名冊
     async function loadPublicRoster() {
       try {
         const res = await callGasApi({ action: "parent_roster_public" });
@@ -388,7 +386,6 @@
     classSelect.addEventListener("change", populateSeats);
     seatSelect.addEventListener("change", updateVerifyBanner);
 
-    // 同意／不同意 條件式電話欄位切換
     document.querySelectorAll('input[name="consentChoice"]').forEach(radio => {
       radio.addEventListener("change", () => {
         const isDisagree = document.querySelector('input[name="consentChoice"]:checked').value === "不同意";
@@ -398,7 +395,6 @@
       });
     });
 
-    // 防飄移觸控簽名板
     function initPad(canvasId, clearBtnId) {
       const canvas = document.getElementById(canvasId);
       const ctx = canvas.getContext("2d");
@@ -528,21 +524,20 @@
       overlay.className = "modal-overlay";
       overlay.innerHTML = `
         <div class="modal-box" role="dialog" aria-modal="true" style="max-width:420px;text-align:center;">
-          <h2 class="modal-title">家長同意書簽署完成</h2>
-          <p style="margin:10px 0 16px;color:var(--muted);line-height:1.6;">
+          <h2 class="modal-title">✅ 家長同意書簽署完成</h2>
+          <p style="margin:10px 0 16px;color:var(--muted);line-height:1.65;">
             簽署意願：<strong>${escapeHtmlClient(res.consentChoice || "同意")}</strong><br>
             簽署流水號：<strong>${escapeHtmlClient(res.serialNo || "")}</strong><br>
-            感謝您的配合，系統已建檔完成！
+            感謝您的配合，系統已建檔完成！<br>
+            <span style="color:#0f172a;font-weight:600;">您現在可以直接關閉此網頁視窗。</span>
           </p>
           <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-            <a class="btn btn-primary" style="width:auto;text-decoration:none;" href="../index.html">返回電子簽名系統</a>
-            <button type="button" class="btn btn-outline" style="width:auto;" id="close-parent-success">留在簽署頁</button>
+            <button type="button" class="btn btn-primary" style="width:auto;" id="close-parent-success">完成（或繼續為其他子弟簽署）</button>
           </div>
         </div>
       `;
       document.body.appendChild(overlay);
       document.getElementById("close-parent-success").addEventListener("click", () => overlay.remove());
-      overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
     }
 
     const form = document.getElementById("parent-consent-form");
@@ -593,7 +588,7 @@
         if (stu) stu.hasSigned = true;
 
         statusBox.className = "status-banner success";
-        statusBox.textContent = `簽署成功！流水號：${res.serialNo}`;
+        statusBox.textContent = `簽署成功！流水號：${res.serialNo}（您可直接關閉此視窗）`;
         form.reset();
         disagreeWrap.style.display = "none";
         parentPhoneInput.required = false;
