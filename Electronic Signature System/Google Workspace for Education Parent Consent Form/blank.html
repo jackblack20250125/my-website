@@ -39,9 +39,9 @@
             background: #ffffff;
             border: 1px solid #cbd5e1;
             border-radius: 8px;
-            padding: 28px 34px;
+            padding: 26px 34px;
             box-sizing: border-box;
-            line-height: 1.58;
+            line-height: 1.55;
             font-size: 13.5px;
         }
 
@@ -80,8 +80,9 @@
 
         .form-table {
             width: 100%;
+            table-layout: fixed;
             border-collapse: collapse;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
         }
 
         .form-table td {
@@ -98,29 +99,70 @@
         }
 
         .choice-line {
-            margin: 6px 0;
-            line-height: 1.7;
+            margin: 5px 0;
+            line-height: 1.65;
         }
 
         .sq {
-            font-size: 16px;
+            font-size: 15px;
             font-weight: bold;
             margin-right: 4px;
         }
 
+        .nowrap-opt {
+            display: inline-block;
+            white-space: nowrap;
+            margin-right: 10px;
+        }
+
         .sig-area {
-            height: 82px;
+            height: 80px;
             vertical-align: bottom !important;
             color: #64748b;
             font-size: 12px;
         }
 
-        .office-cut {
-            margin-top: 16px;
-            padding-top: 10px;
-            border-top: 1px dashed #64748b;
+        .office-divider {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 16px 0 10px;
+            color: #475569;
             font-size: 12px;
+            font-weight: 700;
+        }
+
+        .office-divider::before,
+        .office-divider::after {
+            content: "";
+            flex: 1;
+            border-top: 1px dashed #94a3b8;
+        }
+
+        .office-table {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+            font-size: 12px;
+            color: #1e293b;
+        }
+
+        .office-table td {
+            border: 1px solid #64748b;
+            padding: 7px 10px;
+            vertical-align: middle;
+        }
+
+        .office-table td.lbl {
+            width: 20%;
+            background: #f1f5f9;
+            font-weight: 700;
+            text-align: center;
             color: #334155;
+        }
+
+        .office-table td.val {
+            width: 30%;
         }
 
         @media print {
@@ -179,9 +221,12 @@
         <table class="form-table">
             <tr>
                 <td class="lbl">學 制</td>
-                <td style="width:30%;"><span class="sq">□</span>國中部 <span class="sq">□</span>高中部</td>
+                <td style="width:30%;">
+                    <span class="nowrap-opt"><span class="sq">□</span>國中部</span>
+                    <span class="nowrap-opt"><span class="sq">□</span>高中部</span>
+                </td>
                 <td class="lbl">班級／座號</td>
-                <td style="width:30%;">_________ 班 _____ 號</td>
+                <td style="width:30%;">________ 班 ____ 號</td>
             </tr>
             <tr>
                 <td class="lbl">學生姓名</td>
@@ -197,16 +242,18 @@
                     </div>
                     <div class="choice-line" style="margin-top:8px;">
                         <span class="sq">□</span><strong>不同意</strong>申請／使用本校 Google 教育版帳號。<br>
-                        <span style="font-size:12px;margin-left:20px;">※
-                            勾選不同意者請留家長聯絡電話（供聯繫替代教學方案）：__________________________</span>
+                        <span style="font-size:12px;margin-left:19px;">※
+                            勾選不同意者請留家長聯絡電話（供聯繫替代教學方案）：_________________________</span>
                     </div>
                 </td>
             </tr>
             <tr>
                 <td class="lbl">與學生關係</td>
                 <td colspan="3">
-                    <span class="sq">□</span>父親 <span class="sq">□</span>母親 <span class="sq">□</span>法定監護人 <span
-                        class="sq">□</span>其他法定代理人（關係：__________）
+                    <span class="nowrap-opt"><span class="sq">□</span>父親</span>
+                    <span class="nowrap-opt"><span class="sq">□</span>母親</span>
+                    <span class="nowrap-opt"><span class="sq">□</span>法定監護人</span>
+                    <span class="nowrap-opt"><span class="sq">□</span>其他法定代理人（關係：_________）</span>
                 </td>
             </tr>
             <tr>
@@ -223,11 +270,27 @@
             ※ 填妥簽名後請交回班級導師彙整轉交教務處資訊組。紙本原件經掃描存入該入學屆別專屬加密資料夾後，將於學生畢業離校時隨同電子檔一併定期銷毀。
         </div>
 
-        <div class="office-cut">
-            <strong>【學校資訊組歸檔註記欄（家長免填）】</strong><br>
-            收件日期：_____ / ___ / ___ ｜ 名冊狀態登錄：<span class="sq">□</span>已註記紙本同意 <span class="sq">□</span>已註記紙本不同意 ｜
-            掃描歸檔：<span class="sq">□</span>已存入該屆畢業銷毀資料夾 ｜ 經手人：__________
-        </div>
+        <div class="office-divider">學校資訊組歸檔註記欄（以下家長免填）</div>
+
+        <table class="office-table">
+            <tr>
+                <td class="lbl">收件日期</td>
+                <td class="val" style="color:#64748b;">民國 _____ 年 ___ 月 ___ 日</td>
+                <td class="lbl">經手人員</td>
+                <td class="val"></td>
+            </tr>
+            <tr>
+                <td class="lbl">名冊狀態登錄</td>
+                <td class="val">
+                    <span class="nowrap-opt"><span class="sq">□</span>紙本同意</span>
+                    <span class="nowrap-opt" style="margin-right:0;"><span class="sq">□</span>紙本不同意</span>
+                </td>
+                <td class="lbl">掃描歸檔確認</td>
+                <td class="val">
+                    <span class="nowrap-opt" style="margin-right:0;"><span class="sq">□</span>已存入該屆銷毀資料夾</span>
+                </td>
+            </tr>
+        </table>
     </div>
 
     <script src="../assets/signature.js"></script>
