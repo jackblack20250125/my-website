@@ -22,6 +22,21 @@
       min-height: 44px;
     }
 
+    .paper-alt-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      font-size: 0.88rem;
+      color: #475569;
+    }
+
     .terms-card {
       background: #f8fafc;
       border: 1px solid var(--border);
@@ -157,6 +172,11 @@
       <span class="header-badge"><span class="js-school-name">本校</span> 數位學習帳號授權</span>
       <h1><span class="js-school-name">本校</span> Google 教育版帳號家長同意書</h1>
       <div class="subtitle">適用對象：學生家長／法定代理人線上簽署（請先選擇貴子弟之學制、班級與座號核對身分）</div>
+
+      <div class="paper-alt-bar no-print">
+        <span>若因特殊情況不便使用手機／電腦線上簽名，可改印紙本交回班級導師：</span>
+        <a class="nav-pill" href="./blank.html" target="_blank" rel="noopener">🖨️ 列印空白紙本同意書</a>
+      </div>
 
       <div class="terms-card">
         <h3>📋 Google Workspace for Education 帳號服務與個資保護說明</h3>
@@ -351,7 +371,7 @@
       const seats = rosterStudents.filter(s => s.classCode === code);
       seatSelect.innerHTML = '<option value="">請選擇座號...</option>' +
         seats.map(s => {
-          const tag = s.hasSigned ? "（已簽署）" : "";
+          const tag = s.isPaper ? "（紙本已歸檔）" : (s.hasSigned ? "（已簽署）" : "");
           return `<option value="${escapeHtmlClient(s.seatNo)}">${escapeHtmlClient(s.seatNo)} 號 - ${escapeHtmlClient(s.maskedName)} ${tag}</option>`;
         }).join("");
       seatSelect.disabled = false;
@@ -371,9 +391,12 @@
       }
 
       const idHint = stu.studentIdTail ? ` ｜ 學號末三碼：<strong>...${escapeHtmlClient(stu.studentIdTail)}</strong>` : "";
-      const signedNotice = stu.hasSigned
-        ? `<div><span class="signed-hint-tag">✓ 系統已有簽署紀錄（如欲變更意願，重新送出即可覆蓋更新）</span></div>`
-        : "";
+      let signedNotice = "";
+      if (stu.isPaper) {
+        signedNotice = `<div><span class="signed-hint-tag">✓ 學校已登錄收到紙本同意書（無須重複線上簽署）</span></div>`;
+      } else if (stu.hasSigned) {
+        signedNotice = `<div><span class="signed-hint-tag">✓ 系統已有簽署紀錄（如欲變更意願，重新送出即可覆蓋更新）</span></div>`;
+      }
 
       verifyBox.innerHTML = `
         <div>請核對貴子弟資料：<strong>${escapeHtmlClient(stu.classCode)}（${escapeHtmlClient(stu.className)}） ${escapeHtmlClient(stu.seatNo)} 號 ${escapeHtmlClient(stu.maskedName)}</strong>${idHint}</div>
@@ -584,7 +607,7 @@
           signatureDataUrl: parentPad.toDataUrl()
         });
 
-        const stu = rosterStudents.find(s => s.classCode === classCode && s.seatNo === seatNo);
+        const stu = rosterStudents.find(s => s.classCode === codeSeatMatch(classCode) && s.seatNo === seatNo);
         if (stu) stu.hasSigned = true;
 
         statusBox.className = "status-banner success";
@@ -604,6 +627,8 @@
         submitBtn.textContent = "確認送出家長同意書";
       }
     });
+
+    function codeSeatMatch(c) { return c; }
 
     document.addEventListener("DOMContentLoaded", loadPublicRoster);
   </script>

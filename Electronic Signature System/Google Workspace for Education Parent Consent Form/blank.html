@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Google 教育版帳號家長同意書（空白紙本列印版）</title>
+    <link rel="stylesheet" href="../assets/style.css" />
+    <style>
+        body {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        .print-toolbar {
+            max-width: 780px;
+            margin: 18px auto 12px;
+            padding: 12px 16px;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .print-toolbar .btn {
+            width: auto;
+            margin: 0;
+            padding: 8px 16px;
+            font-size: 0.9rem;
+        }
+
+        .paper-a4 {
+            max-width: 780px;
+            margin: 0 auto 28px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 28px 34px;
+            box-sizing: border-box;
+            line-height: 1.58;
+            font-size: 13.5px;
+        }
+
+        .paper-title {
+            text-align: center;
+            font-size: 20px;
+            font-weight: 800;
+            margin: 0 0 4px 0;
+            letter-spacing: 0.5px;
+        }
+
+        .paper-sub {
+            text-align: center;
+            font-size: 12px;
+            color: #475569;
+            margin-bottom: 14px;
+        }
+
+        .terms-box {
+            border: 1px solid #334155;
+            padding: 10px 14px;
+            border-radius: 4px;
+            margin-bottom: 14px;
+            font-size: 12.5px;
+        }
+
+        .terms-box ol {
+            margin: 6px 0 0 0;
+            padding-left: 20px;
+        }
+
+        .terms-box li {
+            margin-bottom: 4px;
+            text-align: justify;
+        }
+
+        .form-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 14px;
+        }
+
+        .form-table td {
+            border: 1px solid #334155;
+            padding: 9px 11px;
+            vertical-align: middle;
+        }
+
+        .form-table td.lbl {
+            width: 20%;
+            background: #f8fafc;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .choice-line {
+            margin: 6px 0;
+            line-height: 1.7;
+        }
+
+        .sq {
+            font-size: 16px;
+            font-weight: bold;
+            margin-right: 4px;
+        }
+
+        .sig-area {
+            height: 82px;
+            vertical-align: bottom !important;
+            color: #64748b;
+            font-size: 12px;
+        }
+
+        .office-cut {
+            margin-top: 16px;
+            padding-top: 10px;
+            border-top: 1px dashed #64748b;
+            font-size: 12px;
+            color: #334155;
+        }
+
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 12mm 14mm;
+            }
+
+            body {
+                background: #ffffff;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .paper-a4 {
+                max-width: none;
+                margin: 0;
+                padding: 0;
+                border: none;
+                border-radius: 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="print-toolbar no-print">
+        <div style="font-size:0.88rem;color:#334155;">
+            📄 <strong>紙本簽署專用版（單頁 A4）</strong>：請列印並由家長親筆簽名後，交由導師轉交資訊組登錄歸檔。
+        </div>
+        <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ 列印空白同意書</button>
+            <button type="button" class="btn btn-outline" onclick="window.close(); history.back();">返回</button>
+        </div>
+    </div>
+
+    <div class="paper-a4">
+        <h1 class="paper-title"><span class="js-school-name">高雄市立路竹高級中學</span> Google 教育版帳號家長同意書</h1>
+        <div class="paper-sub">Google Workspace for Education Parent / Guardian Consent Form（紙本簽署聯）</div>
+
+        <div class="terms-box">
+            <div>親愛的家長您好：為推動數位學習與線上課程協作，本校提供學生專屬之 Google Workspace for Education 教育版帳號。依 Google
+                教育版服務條款與未成年學生個資保護規範，授權範圍說明如下：</div>
+            <ol>
+                <li><strong>核心服務（Core Services）：</strong>包含 Gmail、Google 雲端硬碟、Google Classroom、文件／試算表／簡報及 Google Meet
+                    等教學工具；核心服務不包含商業廣告，亦不會將學生個人資料用於廣告剖析。</li>
+                <li><strong>附加服務（Additional Services）：</strong>為配合課程查詢與多元數位教學需要，一併授權開放部分附加服務（如 YouTube 教學影片觀看、Google
+                    地圖、地球、Blogger 等）作為課堂輔助學習工具。</li>
+                <li><strong>帳號管理與保存期限：</strong>本帳號僅供學生學習及教育目的使用，學生應妥善保管密碼並遵守網路素養規範；學生畢業離校後，帳號及本同意書（含紙本掃描歸檔）將依本校帳號生命週期管理規定定期銷毀。
+                </li>
+            </ol>
+        </div>
+
+        <table class="form-table">
+            <tr>
+                <td class="lbl">學 制</td>
+                <td style="width:30%;"><span class="sq">□</span>國中部 <span class="sq">□</span>高中部</td>
+                <td class="lbl">班級／座號</td>
+                <td style="width:30%;">_________ 班 _____ 號</td>
+            </tr>
+            <tr>
+                <td class="lbl">學生姓名</td>
+                <td></td>
+                <td class="lbl">學 號</td>
+                <td></td>
+            </tr>
+            <tr>
+                <td class="lbl">簽署意願<br><span style="font-weight:normal;font-size:11.5px;">（請擇一勾選）</span></td>
+                <td colspan="3">
+                    <div class="choice-line">
+                        <span class="sq">□</span><strong>同意</strong>開啟並授權使用本校 Google 教育版帳號（包含上述核心服務及教學所需之附加服務）。
+                    </div>
+                    <div class="choice-line" style="margin-top:8px;">
+                        <span class="sq">□</span><strong>不同意</strong>申請／使用本校 Google 教育版帳號。<br>
+                        <span style="font-size:12px;margin-left:20px;">※
+                            勾選不同意者請留家長聯絡電話（供聯繫替代教學方案）：__________________________</span>
+                    </div>
+                </td>
+            </tr>
+            <tr>
+                <td class="lbl">與學生關係</td>
+                <td colspan="3">
+                    <span class="sq">□</span>父親 <span class="sq">□</span>母親 <span class="sq">□</span>法定監護人 <span
+                        class="sq">□</span>其他法定代理人（關係：__________）
+                </td>
+            </tr>
+            <tr>
+                <td class="lbl">家長／法定代理人<br>親筆簽名或蓋章</td>
+                <td class="sig-area" colspan="2">（請於此欄親筆簽名）</td>
+                <td style="vertical-align:bottom;font-size:12.5px;">
+                    簽署日期：<br><br>
+                    民國 _____ 年 ___ 月 ___ 日
+                </td>
+            </tr>
+        </table>
+
+        <div style="font-size:12px;color:#475569;">
+            ※ 填妥簽名後請交回班級導師彙整轉交教務處資訊組。紙本原件經掃描存入該入學屆別專屬加密資料夾後，將於學生畢業離校時隨同電子檔一併定期銷毀。
+        </div>
+
+        <div class="office-cut">
+            <strong>【學校資訊組歸檔註記欄（家長免填）】</strong><br>
+            收件日期：_____ / ___ / ___ ｜ 名冊狀態登錄：<span class="sq">□</span>已註記紙本同意 <span class="sq">□</span>已註記紙本不同意 ｜
+            掃描歸檔：<span class="sq">□</span>已存入該屆畢業銷毀資料夾 ｜ 經手人：__________
+        </div>
+    </div>
+
+    <script src="../assets/signature.js"></script>
+</body>
+
+</html>
