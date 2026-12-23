@@ -28,6 +28,7 @@ export interface VerifiedUser {
   name: string;
   classroom: string;
   registered: boolean;
+  isAdmin?: boolean;
   recalledFromLogs?: boolean;
 }
 
@@ -89,6 +90,11 @@ export interface SignLogRecord {
   配件檢查: string;
   簽名檔連結: string;
   備註: string;
+  審核狀態?: string;
+  審核人?: string;
+  審核時間?: string;
+  審核備註?: string;
+  收據PDF?: string;
 }
 
 export interface SingleBorrowRecord {
@@ -105,6 +111,11 @@ export interface SingleBorrowRecord {
   預計歸還: string;
   簽名檔連結: string;
   備註: string;
+  審核狀態?: string;
+  審核人?: string;
+  審核時間?: string;
+  審核備註?: string;
+  收據PDF?: string;
 }
 
 export interface RepairTicket {

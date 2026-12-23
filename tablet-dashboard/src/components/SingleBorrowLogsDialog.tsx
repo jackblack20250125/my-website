@@ -1,7 +1,15 @@
 import { useState, useMemo } from "react";
-import type { SingleBorrowRecord, SheetRow } from "@/types";
-import { isBorrowedStatus } from "@/lib/utils";
+import type { SingleBorrowRecord, SheetRow, VerifiedUser } from "@/types";
+import { isBorrowedStatus, normalizeAuditStatus } from "@/lib/utils";
 import TabletMetaBadges from "@/components/TabletMetaBadges";
+import {
+  AuditToolbar,
+  AuditStatusBadge,
+  AdminLoginDialog,
+  AuditReviewDialog,
+  type AuditStatusFilter,
+  type AuditTargetItem,
+} from "@/components/AuditControls";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +37,10 @@ interface SingleBorrowLogsDialogProps {
   tabletData: SheetRow[];
   onReturnTablet: (cartId: string, tabletId: string) => void;
   onOpenQr: (tabletRow: SheetRow) => void;
+  verifiedUser?: VerifiedUser | null;
+  onUserVerified?: (user: VerifiedUser) => void;
+  onUserReset?: () => void;
+  onRefreshData?: () => Promise<void> | void;
 }
 
 export default function SingleBorrowLogsDialog({
@@ -38,9 +50,16 @@ export default function SingleBorrowLogsDialog({
   tabletData,
   onReturnTablet,
   onOpenQr,
+  verifiedUser = null,
+  onUserVerified,
+  onUserReset,
+  onRefreshData,
 }: SingleBorrowLogsDialogProps) {
   const [actionFilter, setActionFilter] = useState<string>("all");
+  const [auditFilter, setAuditFilter] = useState<AuditStatusFilter>("all");
   const [search, setSearch] = useState("");
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState<AuditTargetItem | null>(null);
 
   const tabletById = useMemo(() => {
     const map: Record<string, SheetRow> = {};
@@ -69,6 +88,13 @@ export default function SingleBorrowLogsDialog({
     return activeBorrowKey;
   }, [singleLogData]);
 
+  const pendingAuditCount = useMemo(
+    () =>
+      singleLogData.filter((l) => normalizeAuditStatus(l["審核狀態"]) === "待審核")
+        .length,
+    [singleLogData]
+  );
+
   const filteredLogs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return [...singleLogData]
@@ -77,6 +103,12 @@ export default function SingleBorrowLogsDialog({
       )
       .filter((log) => {
         if (actionFilter !== "all" && log["動作類型"] !== actionFilter) {
+          return false;
+        }
+        if (
+          auditFilter !== "all" &&
+          normalizeAuditStatus(log["審核狀態"]) !== auditFilter
+        ) {
           return false;
         }
         if (!q) return true;
@@ -93,9 +125,11 @@ export default function SingleBorrowLogsDialog({
           log["驗證信箱"],
           log["班級用途"],
           log["備註"],
+          log["審核人"],
+          log["審核備註"],
         ].some((v) => String(v || "").toLowerCase().includes(q));
       });
-  }, [singleLogData, actionFilter, search, tabletById]);
+  }, [singleLogData, actionFilter, auditFilter, search, tabletById]);
 
   const buildFallbackRow = (log: SingleBorrowRecord): SheetRow => ({
     設備ID: log["設備ID"],
@@ -150,11 +184,21 @@ export default function SingleBorrowLogsDialog({
           </div>
         </div>
 
+        <AuditToolbar
+          pendingCount={pendingAuditCount}
+          auditFilter={auditFilter}
+          onAuditFilterChange={setAuditFilter}
+          verifiedUser={verifiedUser}
+          onOpenLogin={() => setShowAdminLogin(true)}
+          onResetAuth={() => onUserReset?.()}
+        />
+
         <div className="flex-1 overflow-auto min-h-0">
           <Table>
             <TableHeader className="bg-slate-50 sticky top-0 z-10">
               <TableRow className="text-xs">
                 <TableHead className="whitespace-nowrap">操作</TableHead>
+                <TableHead className="whitespace-nowrap">組長審核</TableHead>
                 <TableHead className="whitespace-nowrap">借還時間</TableHead>
                 <TableHead className="whitespace-nowrap">動作</TableHead>
                 <TableHead className="whitespace-nowrap">平板車 / 設備與編號</TableHead>
@@ -169,7 +213,7 @@ export default function SingleBorrowLogsDialog({
               {filteredLogs.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={9}
+                    colSpan={10}
                     className="text-center py-12 text-xs text-slate-400"
                   >
                     目前尚無借還紀錄
@@ -238,6 +282,36 @@ export default function SingleBorrowLogsDialog({
                           <span className="text-slate-300">—</span>
                         )}
                       </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <AuditStatusBadge
+                            status={log["審核狀態"]}
+                            reviewer={log["審核人"]}
+                            auditTime={log["審核時間"]}
+                            auditNote={log["審核備註"]}
+                          />
+                          {verifiedUser?.isAdmin && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-xs rounded-lg border-teal-300 text-teal-800 hover:bg-teal-50 shrink-0"
+                              onClick={() =>
+                                setReviewTarget({
+                                  targetType: "single",
+                                  recordId: String(log["紀錄ID"] || ""),
+                                  title: `${log["設備ID"]} · ${log["動作類型"].replace("單機", "")}`,
+                                  subtitle: `${log["借用人"]} (${log["班級用途"]}) · ${log["借還時間"]}（同批次一併核定）`,
+                                  currentStatus: log["審核狀態"] || "待審核",
+                                  currentNote: log["審核備註"] || "",
+                                })
+                              }
+                            >
+                              審核
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell className="font-mono text-xs text-slate-600 whitespace-nowrap">
                         {log["借還時間"]}
                       </TableCell>
@@ -300,6 +374,21 @@ export default function SingleBorrowLogsDialog({
           </Table>
         </div>
       </DialogContent>
+
+      <AdminLoginDialog
+        open={showAdminLogin}
+        onOpenChange={setShowAdminLogin}
+        initialUser={verifiedUser}
+        onUserVerified={onUserVerified}
+        onUserReset={onUserReset}
+      />
+
+      <AuditReviewDialog
+        target={reviewTarget}
+        verifiedUser={verifiedUser}
+        onClose={() => setReviewTarget(null)}
+        onSuccess={() => onRefreshData?.()}
+      />
     </Dialog>
   );
 }

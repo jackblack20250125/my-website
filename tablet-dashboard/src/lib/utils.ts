@@ -85,6 +85,16 @@ export function parseTabletIdFromRepairDesc(desc: unknown): string {
 }
 
 /**
+ * 標準化紀錄的審核狀態（舊紀錄未填視為「待審核」）
+ */
+export function normalizeAuditStatus(raw: unknown): "待審核" | "已審核" | "異常退回" {
+  const s = String(raw ?? "").trim();
+  if (s === "已審核") return "已審核";
+  if (s === "異常退回") return "異常退回";
+  return "待審核";
+}
+
+/**
  * 保留鑰匙編號前導零（試算表數字欄位常將 007、051 轉成 7、51，統一補齊至 3 碼）
  */
 export function formatKeyId(val: unknown): string {

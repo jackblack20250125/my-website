@@ -34,6 +34,7 @@ import {
   isBorrowedStatus,
   isIssueStatus,
   loadVerifiedSession,
+  clearVerifiedSession,
   parseTabletIdFromRepairDesc,
 } from "./lib/utils";
 import { Button } from "@/components/ui/button";
@@ -870,6 +871,13 @@ export default function App() {
                   setSingleBorrowTarget(null);
                   setSigningCartId(cartId);
                 }}
+                verifiedUser={sharedVerifiedUser}
+                onUserVerified={setSharedVerifiedUser}
+                onUserReset={() => {
+                  clearVerifiedSession();
+                  setSharedVerifiedUser(null);
+                }}
+                onRefreshData={fetchData}
               />
             ))}
         </div>
@@ -882,6 +890,13 @@ export default function App() {
         tabletData={tabletData}
         onReturnTablet={openSingleBorrow}
         onOpenQr={setQrTargetRow}
+        verifiedUser={sharedVerifiedUser}
+        onUserVerified={setSharedVerifiedUser}
+        onUserReset={() => {
+          clearVerifiedSession();
+          setSharedVerifiedUser(null);
+        }}
+        onRefreshData={fetchData}
       />
 
       <SingleBorrowQrDialog

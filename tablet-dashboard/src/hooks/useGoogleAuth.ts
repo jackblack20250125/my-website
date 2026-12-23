@@ -92,6 +92,7 @@ export function useGoogleAuth({
               name: u.name || u.googleName || "",
               classroom: u.classroom || "",
               registered: Boolean(u.registered),
+              isAdmin: Boolean(u.isAdmin),
               recalledFromLogs: Boolean(u.recalledFromLogs),
             };
             saveVerifiedSession(verified);
