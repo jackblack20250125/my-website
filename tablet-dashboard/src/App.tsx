@@ -21,6 +21,7 @@ import {
 import DashboardView from "./components/DashboardView";
 import DataTable from "./components/DataTable";
 import ClassroomView from "./components/ClassroomView";
+import AuditView from "./components/AuditView";
 import CartSignView from "./components/CartSignView";
 import SingleBorrowView from "./components/SingleBorrowView";
 import SingleBorrowLogsDialog from "./components/SingleBorrowLogsDialog";
@@ -35,6 +36,7 @@ import {
   isIssueStatus,
   loadVerifiedSession,
   clearVerifiedSession,
+  normalizeAuditStatus,
   parseTabletIdFromRepairDesc,
 } from "./lib/utils";
 import { Button } from "@/components/ui/button";
@@ -56,6 +58,7 @@ import {
   Wrench,
   QrCode,
   CheckCircle2,
+  ShieldCheck,
 } from "lucide-react";
 
 export default function App() {
@@ -296,6 +299,8 @@ export default function App() {
         return <Bus className={className} />;
       case "School":
         return <School className={className} />;
+      case "ShieldCheck":
+        return <ShieldCheck className={className} />;
       default:
         return <Layers className={className} />;
     }
@@ -303,6 +308,10 @@ export default function App() {
 
   const currentItem =
     MENU_ITEMS.find((m) => m.id === activeTab) || MENU_ITEMS[0];
+
+  const pendingAuditTotal =
+    logData.filter((l) => normalizeAuditStatus(l["審核狀態"]) === "待審核").length +
+    singleLogData.filter((l) => normalizeAuditStatus(l["審核狀態"]) === "待審核").length;
 
   // 獨立抽出的側欄內容組件，供桌面版與手機 Drawer 共用
   const renderSidebar = (onItemClick?: () => void) => (
@@ -396,6 +405,17 @@ export default function App() {
                     }`}
                   >
                     {cartData.length}
+                  </span>
+                )}
+                {item.id === "audit" && pendingAuditTotal > 0 && (
+                  <span
+                    className={`text-xs px-1.5 py-0.2 rounded font-bold ${
+                      isActive
+                        ? "bg-amber-500 text-white"
+                        : "bg-amber-500/90 text-white"
+                    }`}
+                  >
+                    {pendingAuditTotal}
                   </span>
                 )}
                 {item.badge && (
@@ -871,15 +891,24 @@ export default function App() {
                   setSingleBorrowTarget(null);
                   setSigningCartId(cartId);
                 }}
-                verifiedUser={sharedVerifiedUser}
-                onUserVerified={setSharedVerifiedUser}
-                onUserReset={() => {
-                  clearVerifiedSession();
-                  setSharedVerifiedUser(null);
-                }}
-                onRefreshData={fetchData}
               />
             ))}
+
+          {activeTab === "audit" && (
+            <AuditView
+              logData={logData}
+              singleLogData={singleLogData}
+              tabletData={tabletData}
+              loading={loading}
+              verifiedUser={sharedVerifiedUser}
+              onUserVerified={setSharedVerifiedUser}
+              onUserReset={() => {
+                clearVerifiedSession();
+                setSharedVerifiedUser(null);
+              }}
+              onRefreshData={fetchData}
+            />
+          )}
         </div>
       </main>
 
@@ -890,13 +919,6 @@ export default function App() {
         tabletData={tabletData}
         onReturnTablet={openSingleBorrow}
         onOpenQr={setQrTargetRow}
-        verifiedUser={sharedVerifiedUser}
-        onUserVerified={setSharedVerifiedUser}
-        onUserReset={() => {
-          clearVerifiedSession();
-          setSharedVerifiedUser(null);
-        }}
-        onRefreshData={fetchData}
       />
 
       <SingleBorrowQrDialog

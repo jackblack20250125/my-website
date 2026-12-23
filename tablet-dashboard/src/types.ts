@@ -139,6 +139,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: "tablets",    label: "平板資料",    iconName: "Tablet",          description: "載具清單與篩選" },
   { id: "carts",      label: "平板車資料",  iconName: "Bus",             description: "車載配置與狀態" },
   { id: "classrooms", label: "教室駐點",    iconName: "School",          description: "班級簽領與 QR 管理" },
+  { id: "audit",      label: "借還審核",    iconName: "ShieldCheck",     description: "管理員審核與紀錄" },
   // { id: "ext5",    label: "第五格功能",  iconName: "Layers",          badge: "預留" },
   // { id: "ext6",    label: "第六格功能",  iconName: "Layers",          badge: "預留" },
 ];

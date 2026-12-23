@@ -1,15 +1,8 @@
 import { useState, useMemo, useRef } from "react";
 import { QRCodeCanvas } from "qrcode.react";
-import type { SignLogRecord, SheetRow, VerifiedUser } from "@/types";
-import { formatKeyId, normalizeAuditStatus } from "@/lib/utils";
-import {
-  AuditToolbar,
-  AuditStatusBadge,
-  AdminLoginDialog,
-  AuditReviewDialog,
-  type AuditStatusFilter,
-  type AuditTargetItem,
-} from "@/components/AuditControls";
+import type { SignLogRecord, SheetRow } from "@/types";
+import { formatKeyId } from "@/lib/utils";
+import { AuditStatusBadge } from "@/components/AuditControls";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -66,10 +59,6 @@ interface ClassroomViewProps {
   logData: SignLogRecord[];
   loading: boolean;
   onStartSign: (cartId: string) => void;
-  verifiedUser?: VerifiedUser | null;
-  onUserVerified?: (user: VerifiedUser) => void;
-  onUserReset?: () => void;
-  onRefreshData?: () => Promise<void> | void;
 }
 
 export default function ClassroomView({
@@ -78,10 +67,6 @@ export default function ClassroomView({
   logData,
   loading,
   onStartSign,
-  verifiedUser = null,
-  onUserVerified,
-  onUserReset,
-  onRefreshData,
 }: ClassroomViewProps) {
   const [cartFilter, setCartFilter] = useState<"all" | "stationed" | "standby">("all");
   const [showStandby, setShowStandby] = useState(true);
@@ -92,9 +77,6 @@ export default function ClassroomView({
   const [cartSearch, setCartSearch] = useState("");
   const [logSearch, setLogSearch] = useState("");
   const [actionFilter, setActionFilter] = useState<string>("all");
-  const [auditFilter, setAuditFilter] = useState<AuditStatusFilter>("all");
-  const [showAdminLogin, setShowAdminLogin] = useState(false);
-  const [reviewTarget, setReviewTarget] = useState<AuditTargetItem | null>(null);
 
   // QR Code 彈窗狀態
   const [qrCartId, setQrCartId] = useState<string | null>(null);
@@ -306,24 +288,11 @@ export default function ClassroomView({
     return { stationedCarts: stationed, standbyCarts: standby };
   }, [filteredCarts]);
 
-  const pendingAuditCount = useMemo(
-    () =>
-      sortedLogs.filter((l) => normalizeAuditStatus(l["審核狀態"]) === "待審核")
-        .length,
-    [sortedLogs]
-  );
-
   // 過濾後的簽領紀錄表
   const filteredLogs = useMemo(() => {
     const q = logSearch.trim().toLowerCase();
     return sortedLogs.filter((log) => {
       if (actionFilter !== "all" && log["動作類型"] !== actionFilter) {
-        return false;
-      }
-      if (
-        auditFilter !== "all" &&
-        normalizeAuditStatus(log["審核狀態"]) !== auditFilter
-      ) {
         return false;
       }
       if (!q) return true;
@@ -338,7 +307,7 @@ export default function ClassroomView({
         log["審核備註"],
       ].some((v) => String(v || "").toLowerCase().includes(q));
     });
-  }, [sortedLogs, actionFilter, auditFilter, logSearch]);
+  }, [sortedLogs, actionFilter, logSearch]);
 
   const buildSignUrl = (cartId: string) => {
     const base = `${window.location.origin}${window.location.pathname}`;
@@ -993,21 +962,12 @@ export default function ClassroomView({
           </div>
         </CardHeader>
 
-        <AuditToolbar
-          pendingCount={pendingAuditCount}
-          auditFilter={auditFilter}
-          onAuditFilterChange={setAuditFilter}
-          verifiedUser={verifiedUser}
-          onOpenLogin={() => setShowAdminLogin(true)}
-          onResetAuth={() => onUserReset?.()}
-        />
-
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader className="bg-slate-50">
                 <TableRow className="text-xs">
-                  <TableHead className="whitespace-nowrap">組長審核</TableHead>
+                  <TableHead className="whitespace-nowrap">審核狀態</TableHead>
                   <TableHead className="whitespace-nowrap">簽領時間</TableHead>
                   <TableHead className="whitespace-nowrap">動作</TableHead>
                   <TableHead className="whitespace-nowrap">平板車</TableHead>
@@ -1035,34 +995,12 @@ export default function ClassroomView({
                       className="text-xs hover:bg-slate-50/80"
                     >
                       <TableCell className="whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <AuditStatusBadge
-                            status={log["審核狀態"]}
-                            reviewer={log["審核人"]}
-                            auditTime={log["審核時間"]}
-                            auditNote={log["審核備註"]}
-                          />
-                          {verifiedUser?.isAdmin && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="h-7 px-2 text-xs rounded-lg border-teal-300 text-teal-800 hover:bg-teal-50 shrink-0"
-                              onClick={() =>
-                                setReviewTarget({
-                                  targetType: "cart",
-                                  recordId: String(log["紀錄ID"] || ""),
-                                  title: `平板車 ${log["平板車ID"]} · ${log["動作類型"]}`,
-                                  subtitle: `${log["班級位置"]} · ${log["保管導師"]} (${log["簽領時間"]})`,
-                                  currentStatus: log["審核狀態"] || "待審核",
-                                  currentNote: log["審核備註"] || "",
-                                })
-                              }
-                            >
-                              審核
-                            </Button>
-                          )}
-                        </div>
+                        <AuditStatusBadge
+                          status={log["審核狀態"]}
+                          reviewer={log["審核人"]}
+                          auditTime={log["審核時間"]}
+                          auditNote={log["審核備註"]}
+                        />
                       </TableCell>
                       <TableCell className="font-mono text-xs text-slate-600 whitespace-nowrap">
                         {log["簽領時間"]}
@@ -1379,20 +1317,6 @@ export default function ClassroomView({
             })()}
         </DialogContent>
       </Dialog>
-      <AdminLoginDialog
-        open={showAdminLogin}
-        onOpenChange={setShowAdminLogin}
-        initialUser={verifiedUser}
-        onUserVerified={onUserVerified}
-        onUserReset={onUserReset}
-      />
-
-      <AuditReviewDialog
-        target={reviewTarget}
-        verifiedUser={verifiedUser}
-        onClose={() => setReviewTarget(null)}
-        onSuccess={() => onRefreshData?.()}
-      />
     </div>
   );
 }
