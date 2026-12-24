@@ -1,6 +1,12 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { SheetRow, VerifiedUser } from "@/types";
+import { API_URL } from "@/config";
+import type {
+  AuditApplyPayload,
+  AuditTargetItem,
+  SheetRow,
+  VerifiedUser,
+} from "@/types";
 
 const VERIFIED_SESSION_KEY = "tablet_dashboard_verified_user";
 
@@ -92,6 +98,50 @@ export function normalizeAuditStatus(raw: unknown): "待審核" | "已審核" | 
   if (s === "已審核") return "已審核";
   if (s === "異常退回") return "異常退回";
   return "待審核";
+}
+
+/**
+ * 送出單筆或批次審核結果至 GAS reviewRecords API，並回傳即時更新前端狀態所需的資料
+ */
+export async function submitAuditReview(params: {
+  idToken: string;
+  targets: AuditTargetItem[];
+  auditStatus: "待審核" | "已審核" | "異常退回";
+  auditNote?: string;
+}): Promise<AuditApplyPayload> {
+  const items = params.targets.map((t) => ({
+    targetType: t.targetType,
+    recordId: t.recordId,
+  }));
+
+  const res = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({
+      action: "reviewRecords",
+      idToken: params.idToken,
+      items,
+      auditStatus: params.auditStatus,
+      auditNote: (params.auditNote || "").trim(),
+    }),
+  });
+  const json = await res.json();
+  if (json.status !== "success") {
+    throw new Error(json.message || "寫入審核結果失敗");
+  }
+
+  return {
+    cartIds: Array.isArray(json.updatedCartIds)
+      ? json.updatedCartIds
+      : items.filter((i) => i.targetType === "cart").map((i) => i.recordId),
+    singleIds: Array.isArray(json.updatedSingleIds)
+      ? json.updatedSingleIds
+      : items.filter((i) => i.targetType === "single").map((i) => i.recordId),
+    auditStatus: (json.auditStatus || params.auditStatus) as AuditApplyPayload["auditStatus"],
+    reviewer: String(json.reviewer || ""),
+    auditTime: String(json.auditTime || ""),
+    auditNote: String(json.auditNote ?? (params.auditNote || "").trim()),
+  };
 }
 
 /**

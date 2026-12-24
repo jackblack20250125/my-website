@@ -1,8 +1,12 @@
 import { useState } from "react";
-import { API_URL, ALLOWED_DOMAIN } from "@/config";
-import type { VerifiedUser } from "@/types";
+import { ALLOWED_DOMAIN } from "@/config";
+import type {
+  AuditApplyPayload,
+  AuditTargetItem,
+  VerifiedUser,
+} from "@/types";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
-import { normalizeAuditStatus } from "@/lib/utils";
+import { normalizeAuditStatus, submitAuditReview } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,15 +29,6 @@ import {
 } from "lucide-react";
 
 export type AuditStatusFilter = "all" | "待審核" | "已審核" | "異常退回";
-
-export interface AuditTargetItem {
-  targetType: "cart" | "single";
-  recordId: string;
-  title: string;
-  subtitle: string;
-  currentStatus: string;
-  currentNote: string;
-}
 
 export function AuditStatusBadge({
   status,
@@ -273,14 +268,14 @@ export function AdminLoginDialog({
 }
 
 interface AuditReviewDialogProps {
-  target: AuditTargetItem | null;
+  targets: AuditTargetItem[];
   verifiedUser: VerifiedUser | null;
   onClose: () => void;
-  onSuccess: () => Promise<void> | void;
+  onSuccess: (applied: AuditApplyPayload) => void;
 }
 
 export function AuditReviewDialog({
-  target,
+  targets,
   verifiedUser,
   onClose,
   onSuccess,
@@ -289,8 +284,12 @@ export function AuditReviewDialog({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const open = targets.length > 0;
+  const isBatch = targets.length > 1;
+  const first = targets[0] || null;
+
   const handleSubmit = async (auditStatus: "已審核" | "異常退回" | "待審核") => {
-    if (!target || !verifiedUser) return;
+    if (!open || !verifiedUser) return;
     if (auditStatus === "異常退回" && !note.trim()) {
       setError("選擇「異常退回」時請填寫審核備註說明原因");
       return;
@@ -299,24 +298,14 @@ export function AuditReviewDialog({
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "reviewRecord",
-          idToken: verifiedUser.idToken,
-          targetType: target.targetType,
-          recordId: target.recordId,
-          auditStatus,
-          auditNote: note.trim(),
-        }),
+      const applied = await submitAuditReview({
+        idToken: verifiedUser.idToken,
+        targets,
+        auditStatus,
+        auditNote: note.trim(),
       });
-      const json = await res.json();
-      if (json.status !== "success") {
-        throw new Error(json.message || "寫入審核結果失敗");
-      }
       setNote("");
-      await onSuccess();
+      onSuccess(applied);
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "連線伺服器時發生錯誤");
@@ -327,9 +316,9 @@ export function AuditReviewDialog({
 
   return (
     <Dialog
-      open={Boolean(target)}
-      onOpenChange={(open) => {
-        if (!open) {
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) {
           setNote("");
           setError(null);
           onClose();
@@ -340,26 +329,49 @@ export function AuditReviewDialog({
         <DialogHeader>
           <DialogTitle className="text-base font-bold flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-teal-600" />
-            組長審核確認
+            {isBatch ? `批次審核確認（共 ${targets.length} 筆）` : "組長審核確認"}
           </DialogTitle>
           <DialogDescription className="text-xs sm:text-sm">
-            確認老師借出／歸還清點狀況後，可核可或標記異常退回。
+            {isBatch
+              ? "將套用相同審核結果與備註至所有已勾選的紀錄。"
+              : "確認老師借出／歸還清點狀況後，可核可或標記異常退回。"}
           </DialogDescription>
         </DialogHeader>
 
-        {target && (
+        {first && (
           <div className="space-y-4">
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1 text-xs">
-              <div className="font-bold text-slate-900 text-sm">{target.title}</div>
-              <div className="text-slate-600">{target.subtitle}</div>
-              <div className="pt-1 flex items-center gap-2">
-                <span className="text-slate-500">目前審核狀態：</span>
-                <AuditStatusBadge
-                  status={target.currentStatus}
-                  auditNote={target.currentNote}
-                />
+            {isBatch ? (
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1.5 text-xs max-h-40 overflow-y-auto">
+                <div className="font-bold text-slate-700 mb-1">
+                  待審核項目清單（{targets.length} 筆）：
+                </div>
+                {targets.map((t) => (
+                  <div
+                    key={`${t.targetType}_${t.recordId}`}
+                    className="flex items-center justify-between gap-2 py-1 border-b border-slate-200/70 last:border-b-0"
+                  >
+                    <span className="font-semibold text-slate-900 truncate">
+                      {t.title}
+                    </span>
+                    <span className="text-slate-500 shrink-0 truncate max-w-[160px]">
+                      {t.subtitle.split("·")[0]}
+                    </span>
+                  </div>
+                ))}
               </div>
-            </div>
+            ) : (
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1 text-xs">
+                <div className="font-bold text-slate-900 text-sm">{first.title}</div>
+                <div className="text-slate-600">{first.subtitle}</div>
+                <div className="pt-1 flex items-center gap-2">
+                  <span className="text-slate-500">目前審核狀態：</span>
+                  <AuditStatusBadge
+                    status={first.currentStatus}
+                    auditNote={first.currentNote}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="audit-note" className="text-xs sm:text-sm font-semibold">
@@ -402,7 +414,7 @@ export function AuditReviewDialog({
                 onClick={() => handleSubmit("異常退回")}
               >
                 <XCircle className="w-3.5 h-3.5 mr-1" />
-                異常退回
+                {isBatch ? `批次異常退回 (${targets.length})` : "異常退回"}
               </Button>
               <Button
                 type="button"
@@ -416,7 +428,7 @@ export function AuditReviewDialog({
                 ) : (
                   <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
                 )}
-                核可（已審核）
+                {isBatch ? `批次核可 (${targets.length})` : "核可（已審核）"}
               </Button>
             </div>
           </div>

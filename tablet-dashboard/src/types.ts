@@ -133,6 +133,24 @@ export interface RepairTicket {
   email?: string;
 }
 
+export interface AuditTargetItem {
+  targetType: "cart" | "single";
+  recordId: string;
+  title: string;
+  subtitle: string;
+  currentStatus: string;
+  currentNote: string;
+}
+
+export interface AuditApplyPayload {
+  cartIds: string[];
+  singleIds: string[];
+  auditStatus: "待審核" | "已審核" | "異常退回";
+  reviewer: string;
+  auditTime: string;
+  auditNote: string;
+}
+
 // ── 左側選單配置（未來新增第5格、第6格只需在此陣列加項目） ─────────────
 export const MENU_ITEMS: MenuItem[] = [
   { id: "dashboard",  label: "Dashboard",  iconName: "LayoutDashboard", description: "統計總資料" },

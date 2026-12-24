@@ -17,6 +17,7 @@ import {
   type SheetRow,
   type VerifiedUser,
   type TableViewState,
+  type AuditApplyPayload,
 } from "./types";
 import DashboardView from "./components/DashboardView";
 import DataTable from "./components/DataTable";
@@ -532,6 +533,49 @@ export default function App() {
     setActiveTab(last.fromTab);
   };
 
+  const applyAuditResult = useCallback((applied: AuditApplyPayload) => {
+    const cartSet = new Set(applied.cartIds.map((id) => id.trim()));
+    const singleExactSet = new Set(applied.singleIds.map((id) => id.trim()));
+    const singlePrefixSet = new Set(
+      applied.singleIds.map((id) => id.trim().replace(/-\d+$/, ""))
+    );
+
+    if (cartSet.size > 0) {
+      setLogData((prev) =>
+        prev.map((row) =>
+          cartSet.has(String(row["紀錄ID"] || "").trim())
+            ? {
+                ...row,
+                審核狀態: applied.auditStatus,
+                審核人: applied.reviewer,
+                審核時間: applied.auditTime,
+                審核備註: applied.auditNote,
+              }
+            : row
+        )
+      );
+    }
+
+    if (singleExactSet.size > 0) {
+      setSingleLogData((prev) =>
+        prev.map((row) => {
+          const rid = String(row["紀錄ID"] || "").trim();
+          const prefix = rid.replace(/-\d+$/, "");
+          if (!singleExactSet.has(rid) && !singlePrefixSet.has(prefix)) {
+            return row;
+          }
+          return {
+            ...row,
+            審核狀態: applied.auditStatus,
+            審核人: applied.reviewer,
+            審核時間: applied.auditTime,
+            審核備註: applied.auditNote,
+          };
+        })
+      );
+    }
+  }, []);
+
   const currentBackNav =
     crossNavStack.length > 0 ? crossNavStack[crossNavStack.length - 1] : null;
 
@@ -906,7 +950,7 @@ export default function App() {
                 clearVerifiedSession();
                 setSharedVerifiedUser(null);
               }}
-              onRefreshData={fetchData}
+              onAuditApplied={applyAuditResult}
             />
           )}
         </div>
