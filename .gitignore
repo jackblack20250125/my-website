@@ -1,5 +1,10 @@
 config.json
 dashboard_gas_api.js
+gas_api.js
+gas_api_multisheet.js
+items.gas
+Asset Management System/gas_script.js
+ICRT/icrt_gas_api.js
 *.log
 # === 1. 資安與個資防護（阻擋密碼檔與測試匯出之個資報表上傳 GitHub） ===
 .env
